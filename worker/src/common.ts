@@ -677,7 +677,8 @@ export const handleMailListQuery = async (
         ...params, limit, offset
     ).all();
     const resolvedResults = await resolveRawEmailList(c.env.DB, results);
-    const count = offset == 0 ? await c.env.DB.prepare(
+    // Counting scans every matching row, so clients that poll can skip it with no_count=1
+    const count = offset == 0 && c.req.query('no_count') !== '1' ? await c.env.DB.prepare(
         countQuery
     ).bind(...params).first("count") : 0;
     return c.json({ results: resolvedResults, count });

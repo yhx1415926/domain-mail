@@ -35,6 +35,8 @@ res = requests.get(
 
 **Nota**: `/api/mails` devuelve datos RFC822 sin procesar por diseño (por ejemplo `source`/`raw`), y no garantiza que los campos como `subject`, `text` o `html` estén procesados. Analice la fuente bruta en el lado del cliente (por ejemplo, con `mail-parser-wasm` o `postal-mime`) si necesita contenido de mensaje legible.
 
+Los endpoints de listas de correo aceptan `no_count=1` para omitir el total (`count` será 0). Úselo al sondear para reducir las lecturas de D1.
+
 ## Resumir o traducir un correo electrónico {#summarize-or-translate-an-email}
 
 Envíe el JWT del buzón mediante la solicitud a continuación. Verifique `enableMailProcessing` en `GET /api/settings` para conocer su disponibilidad y `enableMailProcessingReadFromServer` para el modo de origen. Por defecto, se envía JSON `{ "subject": "...", "text": "..." }`; el Worker verifica la propiedad del correo sin leer ni analizar el contenido original.
@@ -104,6 +106,37 @@ response = requests.get(url, headers=headers)
 
 print(response.json())
 ```
+
+## API de la papelera {#trash-api}
+
+Los correos eliminados pasan primero a la papelera y se pueden restaurar. Envíe como máximo 500 ID por solicitud.
+
+| Endpoint | Autenticación | Cuerpo | Función |
+|---|---|---|---|
+| `POST /api/bin/move` | `Authorization: Bearer <jwt>` | `{"ids":[1,2]}` | Mueve sus propios correos a la papelera; requiere `ENABLE_USER_DELETE_EMAIL` |
+| `POST /admin/bin/move` | `x-admin-auth` | `{"ids":[1,2]}` / `{"address":"abc@example.com"}` | Mueve cualquier correo o todos los de una dirección |
+| `GET /admin/bin?limit=30&offset=0` | `x-admin-auth` | — | Lista la papelera |
+| `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | Restaura en el buzón original |
+| `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | Elimina definitivamente los correos indicados o vacía la papelera |
+
+## API del registro de accesos {#login-records-api}
+
+Devuelve los accesos, del más reciente al más antiguo, conservados durante 90 días. Para paginar, asigne a `before` el último `id` de la página anterior. Estos filtros son opcionales y se pueden combinar:
+
+| Parámetro | Descripción |
+|---|---|
+| `result` | `success`, `failed`, `wrong_password`, `no_account` o `locked` |
+| `kind` | `mailbox`, `system` (cuentas del sistema) o `api` (llamadas directas a la API) |
+| `days` | Últimos días, 1–90 |
+| `account`, `ip` | Nombre de usuario o IP exactos |
+| `q` | Busca en nombre de usuario, IP, región, red y agente de usuario |
+
+```http
+GET /admin/records?limit=50&before=0&result=failed
+x-admin-auth: <admin password>
+```
+
+`GET /admin/records/summary?days=7` devuelve el número de accesos correctos y fallidos, el número de IP con fallos y los 5 nombres de usuario y las 5 IP con más fallos.
 
 ## Admin: Eliminar correo API {#admin-delete-mail-api}
 

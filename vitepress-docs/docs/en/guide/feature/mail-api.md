@@ -35,6 +35,8 @@ res = requests.get(
 
 **Note**: `/api/mails` returns raw RFC822 data by design (for example `source`/`raw`), and it does not guarantee parsed fields such as `subject`, `text`, or `html`. Parse the raw source on the client side (for example with `mail-parser-wasm` or `postal-mime`) if you need readable message content.
 
+Mail list endpoints accept `no_count=1` to skip the total (`count` is then 0). Use it when polling to reduce D1 reads.
+
 ## Summarize or translate an email
 
 Send the mailbox JWT with either request below. Check `enableMailProcessing` in `GET /api/settings` for availability and `enableMailProcessingReadFromServer` for the source mode. By default send JSON `{ "subject": "...", "text": "..." }`; the Worker checks mail ownership without reading or parsing the original.
@@ -104,6 +106,37 @@ response = requests.get(url, headers=headers)
 
 print(response.json())
 ```
+
+## Trash API
+
+Deleted mail goes to the trash first and can be restored. Send at most 500 IDs per request.
+
+| Endpoint | Auth | Body | Purpose |
+|---|---|---|---|
+| `POST /api/bin/move` | `Authorization: Bearer <jwt>` | `{"ids":[1,2]}` | Move your own mail to the trash; requires `ENABLE_USER_DELETE_EMAIL` |
+| `POST /admin/bin/move` | `x-admin-auth` | `{"ids":[1,2]}` / `{"address":"abc@example.com"}` | Move any mail, or all mail of one address |
+| `GET /admin/bin?limit=30&offset=0` | `x-admin-auth` | — | List the trash |
+| `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | Restore to the original mailbox |
+| `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | Permanently delete the given mail, or empty the trash |
+
+## Login Records API
+
+Returns login records, newest first, kept for 90 days. To page, set `before` to the last `id` of the previous page. These filters are optional and can be combined:
+
+| Parameter | Description |
+|---|---|
+| `result` | `success`, `failed`, `wrong_password`, `no_account`, or `locked` |
+| `kind` | `mailbox`, `system` (system accounts), or `api` (direct API calls) |
+| `days` | Last number of days, 1–90 |
+| `account`, `ip` | Exact user name or IP |
+| `q` | Search user name, IP, region, network, and user agent |
+
+```http
+GET /admin/records?limit=50&before=0&result=failed
+x-admin-auth: <admin password>
+```
+
+`GET /admin/records/summary?days=7` returns success and failure counts, the number of IPs with failures, and the 5 user names and 5 IPs with the most failures.
 
 ## Admin Delete Mail API
 

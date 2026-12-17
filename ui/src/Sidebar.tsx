@@ -1,0 +1,345 @@
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { api, ApiError, randomPassword, type Address, type Session } from './api';
+import { hueFor } from './mail';
+import {
+  Collapse, CopyButton, Dialog, Icon, Menu, NumberRoll, Spinner, spring, useToast,
+} from './ui';
+
+export type Folder = { kind: 'all' } | { kind: 'unknown' } | { kind: 'address'; name: string };
+
+export const folderKey = (f: Folder) => (f.kind === 'address' ? `a:${f.name}` : f.kind);
+
+export function Sidebar({
+  session, domains, folder, onFolder, addresses, counts, onAddressesChanged,
+}: {
+  session: Session;
+  domains: string[];
+  folder: Folder;
+  onFolder: (f: Folder) => void;
+  addresses: Address[] | null;
+  counts: { all: number | null; unknown: number | null };
+  onAddressesChanged: () => void;
+}) {
+  const [creating, setCreating] = useState(false);
+  const [cred, setCred] = useState<{ address: string; password: string; title: string } | null>(null);
+  const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Address | null>(null);
+  const [resetting, setResetting] = useState<Address | null>(null);
+  const [prefixFilter, setPrefixFilter] = useState('');
+  const toast = useToast();
+  const current = folderKey(folder);
+
+  const resetPassword = async (a: Address) => {
+    setMenuFor(null);
+    setResetting(a);
+    try {
+      const pw = randomPassword();
+      await api.consoleResetPassword(session, a.id, pw);
+      setCred({ address: a.name, password: pw, title: '密码已重置' });
+    } catch (e) {
+      toast.show({ message: `重置失败：${(e as Error).message}`, icon: <Icon.Alert size={16} /> });
+    } finally {
+      setResetting(null);
+    }
+  };
+
+  return (
+    <div className="pane" style={{ height: '100%' }}>
+      <div className="pane-head" style={{ paddingLeft: 20 }}>
+        <div>
+          <div className="pane-title">邮箱</div>
+          <div className="pane-sub">{domains.join('、')}</div>
+        </div>
+      </div>
+      <div className="scroll">
+        <LayoutGroup id="nav">
+          <div className="side-section">
+            <NavItem active={current === 'all'} onClick={() => onFolder({ kind: 'all' })}
+              icon={<Icon.Inbox size={17} />} label="全部邮件" count={counts.all} />
+          </div>
+
+          <div className="side-label" style={{ padding: '14px 12px 4px 20px' }}>
+            <span>前缀{addresses ? ` · ${addresses.length}` : ''}</span>
+            <motion.button
+              className="btn-icon"
+              style={{ width: 26, height: 26, display: 'grid', placeItems: 'center' }}
+              onClick={() => { setCreating((c) => !c); setCred(null); }}
+              animate={{ rotate: creating ? 45 : 0 }}
+              transition={spring}
+              aria-label="新建前缀"
+              title="新建前缀"
+            >
+              <Icon.Plus size={15} />
+            </motion.button>
+          </div>
+
+          <Collapse open={creating && !cred}>
+            <CreateForm
+              session={session}
+              domains={domains}
+              onCancel={() => setCreating(false)}
+              onCreated={(address, password) => {
+                setCred({ address, password, title: '前缀已创建' });
+                onAddressesChanged();
+              }}
+            />
+          </Collapse>
+          <Collapse open={!!cred}>
+            {cred && <CredentialCard {...cred} onDone={() => { setCred(null); setCreating(false); }} />}
+          </Collapse>
+
+          <div className="side-section" style={{ paddingTop: 2 }}>
+            {addresses && addresses.length > 6 && (
+              <div style={{ padding: '0 0 6px' }}>
+                <input className="input input-sm" placeholder="筛选前缀" value={prefixFilter}
+                  onChange={(e) => setPrefixFilter(e.target.value)} style={{ height: 32 }} />
+              </div>
+            )}
+            <NavItem
+              active={current === 'unknown'}
+              onClick={() => onFolder({ kind: 'unknown' })}
+              icon={<span className="prefix-dot" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>?</span>}
+              label="未分配前缀"
+              title="发给尚未创建前缀的地址"
+              count={counts.unknown}
+            />
+            {addresses === null && [0, 1, 2].map((i) => (
+              <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', height: 38, padding: '0 10px' }}>
+                <span className="skeleton" style={{ width: 22, height: 22, borderRadius: 7 }} />
+                <span className="skeleton" style={{ height: 10, flex: 1, maxWidth: 110 - i * 18 }} />
+              </div>
+            ))}
+            {addresses?.length === 0 && !creating && (
+              <motion.button
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                className="nav-item" onClick={() => setCreating(true)}
+                style={{ color: 'var(--text-3)', fontWeight: 400 }}
+              >
+                <span className="nav-icon"><Icon.Plus size={15} /></span>
+                <span className="grow">创建第一个前缀</span>
+              </motion.button>
+            )}
+            <AnimatePresence initial={false}>
+              {addresses?.filter((a) => !prefixFilter.trim() || a.name.includes(prefixFilter.trim().toLowerCase())).map((a) => {
+                const prefix = a.name.split('@')[0];
+                const hue = hueFor(prefix);
+                return (
+                  <motion.div
+                    key={a.id}
+                    layout
+                    initial={{ opacity: 0, height: 0, filter: 'blur(4px)' }}
+                    animate={{ opacity: 1, height: 'auto', filter: 'blur(0px)' }}
+                    exit={{ opacity: 0, height: 0, filter: 'blur(4px)' }}
+                    transition={{ ...spring, opacity: { duration: 0.2 } }}
+                    className="prefix-row"
+                    style={{ position: 'relative', zIndex: menuFor === a.id ? 20 : undefined }}
+                  >
+                    <NavItem
+                      active={current === `a:${a.name}`}
+                      onClick={() => onFolder({ kind: 'address', name: a.name })}
+                      icon={
+                        <span className="prefix-dot" style={{ background: `hsl(${hue} 60% 92%)`, color: `hsl(${hue} 45% 34%)` }}>
+                          {prefix.slice(0, 1).toUpperCase()}
+                        </span>
+                      }
+                      label={prefix}
+                      title={a.name}
+                      count={a.mail_count}
+                    />
+                    <button
+                      className="btn-icon row-more"
+                      data-open={menuFor === a.id || resetting?.id === a.id}
+                      onClick={() => setMenuFor(menuFor === a.id ? null : a.id)}
+                      aria-label={`${prefix} 的更多操作`}
+                      aria-haspopup="menu"
+                    >
+                      {resetting?.id === a.id ? <Spinner /> : <Icon.More size={15} />}
+                    </button>
+                    <Menu open={menuFor === a.id} onClose={() => setMenuFor(null)} top={36}>
+                      <div style={{ padding: '6px 10px 8px', fontSize: 12, color: 'var(--text-3)' }}>{a.name}</div>
+                      <button className="menu-item" onClick={() => resetPassword(a)}>
+                        <Icon.Key size={15} />重置密码
+                      </button>
+                      <div className="menu-sep" />
+                      <button className="menu-item danger" onClick={() => { setMenuFor(null); setConfirmDelete(a); }}>
+                        <Icon.Bin size={15} />删除前缀
+                      </button>
+                    </Menu>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </div>
+        </LayoutGroup>
+      </div>
+
+      <DeleteAddressDialog
+        address={confirmDelete}
+        onClose={() => setConfirmDelete(null)}
+        onConfirm={async (a) => {
+          try {
+            // Keep the prefix's mail recoverable: move it to the recycle bin first.
+            const { moved } = await api.binAddressMails(session, a.name);
+            await api.consoleDeleteAddress(session, a.id);
+            if (current === `a:${a.name}`) onFolder({ kind: 'all' });
+            toast.show({ message: moved ? `已删除 ${a.name}，${moved} 封邮件已移到回收站` : `已删除 ${a.name}`, icon: <Icon.Check size={16} /> });
+            onAddressesChanged();
+          } catch (e) {
+            toast.show({ message: `删除失败：${(e as Error).message}`, icon: <Icon.Alert size={16} /> });
+          }
+          setConfirmDelete(null);
+        }}
+      />
+    </div>
+  );
+}
+
+function NavItem({ active, onClick, icon, label, count, title }: {
+  active: boolean;
+  onClick: () => void;
+  icon: ReactNode;
+  label: string;
+  count?: number | null;
+  title?: string;
+}) {
+  return (
+    <button className="nav-item" aria-current={active} onClick={onClick} title={title}>
+      <span className="nav-hover" />
+      {active && <motion.span layoutId="nav-active" className="nav-active" transition={spring} />}
+      <span className="nav-icon">{icon}</span>
+      <span className="grow">{label}</span>
+      {count != null && <NumberRoll value={count} className="nav-count" />}
+    </button>
+  );
+}
+
+function CreateForm({ session, domains, onCancel, onCreated }: {
+  session: Session;
+  domains: string[];
+  onCancel: () => void;
+  onCreated: (address: string, password: string) => void;
+}) {
+  const [name, setName] = useState('');
+  const [domain, setDomain] = useState(domains[0] ?? '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const n = name.trim().toLowerCase();
+    if (!n || busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const res = await api.consoleCreateAddress(session, n, domain);
+      let password = res.password ?? '';
+      if (!password) {
+        password = randomPassword();
+        await api.consoleResetPassword(session, res.address_id, password);
+      }
+      setName('');
+      onCreated(res.address, password);
+    } catch (e) {
+      const msg = (e as Error).message;
+      setErr(e instanceof ApiError && /exist|已存在|UNIQUE/i.test(msg) ? '这个前缀已经存在' : msg);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="cred-card" style={{ display: 'grid', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <input
+          className={`input input-sm ${err ? 'invalid' : ''}`}
+          autoFocus
+          placeholder="前缀，例如 abc"
+          value={name}
+          onChange={(e) => { setName(e.target.value); setErr(''); }}
+          autoCapitalize="none"
+          spellCheck={false}
+          style={{ background: 'var(--card)' }}
+        />
+      </div>
+      {domains.length > 1 ? (
+        <select className="input input-sm" value={domain} onChange={(e) => setDomain(e.target.value)} style={{ background: 'var(--card)' }}>
+          {domains.map((d) => <option key={d} value={d}>@{d}</option>)}
+        </select>
+      ) : (
+        <div style={{ fontSize: 12.5, color: 'var(--text-3)', padding: '0 2px' }}>
+          {name.trim() ? <><span style={{ color: 'var(--text)' }}>{name.trim().toLowerCase()}</span>@{domain}</> : `@${domain}`}
+        </div>
+      )}
+      <AnimatePresence>
+        {err && (
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
+            style={{ color: 'var(--red-text)', fontSize: 12.5, padding: '0 2px' }}>
+            {err}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>取消</button>
+        <button type="submit" className={`btn btn-primary btn-sm ${busy ? 'shimmer' : ''}`} disabled={!name.trim() || busy}>
+          {busy ? '创建中…' : '创建'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function CredentialCard({ address, password, title, onDone }: {
+  address: string; password: string; title: string; onDone: () => void;
+}) {
+  return (
+    <div className="cred-card">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <span className="badge badge-green"><Icon.Check size={12} />{title}</span>
+      </div>
+      <div style={{ fontSize: 12, color: 'var(--text-3)', margin: '0 0 4px 2px' }}>地址</div>
+      <div style={{ fontWeight: 500, fontSize: 13.5, margin: '0 0 10px 2px', wordBreak: 'break-all' }}>{address}</div>
+      <div style={{ fontSize: 12, color: 'var(--text-3)', margin: '0 0 4px 2px' }}>密码</div>
+      <div className="secret-row" style={{ background: 'var(--card)', height: 40, fontSize: 13.5 }}>
+        <span className="v">{password}</span>
+        <CopyButton text={password} />
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 8 }}>
+        <span style={{ fontSize: 12, color: 'var(--text-3)' }}>只显示这一次，请复制给使用者</span>
+        <button className="btn btn-outline btn-sm" onClick={onDone}>完成</button>
+      </div>
+    </div>
+  );
+}
+
+function DeleteAddressDialog({ address, onClose, onConfirm }: {
+  address: Address | null;
+  onClose: () => void;
+  onConfirm: (a: Address) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open={!!address} onClose={() => !busy && onClose()}>
+      {address && (
+        <>
+          <h3>删除前缀 {address.name.split('@')[0]}？</h3>
+          <p style={{ marginTop: 6 }}>
+            <b style={{ color: 'var(--text)' }}>{address.name}</b> 将无法再登录，
+            它已收到的 <b style={{ color: 'var(--text)' }}>{address.mail_count}</b> 封邮件会移到回收站，可以在那里恢复。
+          </p>
+          <div className="dialog-actions">
+            <button className="btn btn-outline" onClick={onClose} disabled={busy}>取消</button>
+            <button
+              className={`btn btn-primary ${busy ? 'shimmer' : ''}`}
+              style={{ background: 'var(--red)', color: '#fff' }}
+              disabled={busy}
+              onClick={async () => { setBusy(true); await onConfirm(address); setBusy(false); }}
+            >
+              {busy ? '删除中…' : '删除'}
+            </button>
+          </div>
+        </>
+      )}
+    </Dialog>
+  );
+}

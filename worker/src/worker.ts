@@ -11,6 +11,8 @@ import { api as adminApi } from './admin_api';
 import { api as apiSendMail } from './mails_api/send_mail_api'
 import { api as telegramApi } from './telegram_api'
 import { api as redeemApi } from './redeem_api'
+import { api as recycleBinApi } from './recycle_bin_api' // 回收站（本平台新增）
+import { api as signInApi, getSystemAccounts, rejectSystemNames, resolveAliases, signInGuard } from './sign_in' // 统一登录（本平台新增）
 
 import i18n from './i18n';
 import { ErrorCode } from './error_codes';
@@ -158,6 +160,9 @@ const checkoutUserRolePayload = async (
 	}
 }
 
+// 统一登录与输错锁定（本平台新增）：必须在所有鉴权和路由之前注册
+app.use('/*', signInGuard);
+
 // api auth
 app.use('/api/*', async (c, next) => {
 	if (c.req.path.startsWith("/api/new_address")) {
@@ -291,6 +296,8 @@ app.use('/admin/*', async (c, next) => {
 });
 
 
+app.use('/admin/new_address', rejectSystemNames) // 本平台新增
+
 app.route('/', commonApi)
 app.route('/', openAuthApi)
 app.route('/', mailsApi)
@@ -299,6 +306,8 @@ app.route('/', adminApi)
 app.route('/', apiSendMail)
 app.route('/', telegramApi)
 app.route('/', redeemApi)
+app.route('/', recycleBinApi)
+app.route('/', signInApi)
 
 const health_check = async (c: Context<HonoCustomType>) => {
 	const lang = c.req.raw.headers.get("x-lang") || c.env.DEFAULT_LANG;
@@ -312,6 +321,9 @@ const health_check = async (c: Context<HonoCustomType>) => {
 	if (getDomains(c).length === 0) {
 		return c.text(msgs.DomainsNotSetMsg, 400);
 	}
+	if (getSystemAccounts(c).length === 0) {
+		return c.text('SYSTEM_ACCOUNTS 未设置或格式不对', 400); // 本平台新增
+	}
 	return c.text("OK");
 }
 
@@ -321,7 +333,7 @@ app.all('/*', async c => c.text("Not Found", 404))
 
 
 export default {
-	fetch: app.fetch,
+	fetch: (request: Request, env: Bindings, ctx: ExecutionContext) => app.fetch(resolveAliases(request), env, ctx), // 本平台改动
 	email: email,
 	scheduled: scheduled,
 }

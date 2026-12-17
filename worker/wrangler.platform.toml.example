@@ -1,0 +1,66 @@
+# 域名邮箱平台配置（基于 cloudflare_temp_email v1.15.0）
+# 复制为 wrangler.toml 后修改：DOMAINS / DEFAULT_DOMAINS、database_id、routes（网页地址）
+# 密钥不写在这里：ADMIN_PASSWORDS、JWT_SECRET、SYSTEM_ACCOUNTS 用 `pnpm wrangler secret put` 设置（本地开发写在 .dev.vars）
+name = "domain-mail"
+main = "src/worker.ts"
+compatibility_date = "2025-04-01"
+compatibility_flags = [ "nodejs_compat" ]
+keep_vars = true
+
+# 绑定自定义域名访问网页（worker.dev 域名在中国大陆无法访问，建议配置）
+routes = [
+  { pattern = "mail.example.com", custom_domain = true },
+]
+
+# 前后端合并为一个 Worker：托管新版前端 ui/（构建：cd ../ui && pnpm build）
+[assets]
+directory = "../ui/dist/"
+binding = "ASSETS"
+run_worker_first = true
+
+# 如需自动清理旧邮件，取消注释，并按「部署说明.md → 可选设置」设置保留天数
+# [triggers]
+# crons = [ "0 0 * * *" ]
+
+[vars]
+DEFAULT_LANG = "zh"
+TITLE = "域名邮箱"
+
+# 地址不加前缀：管理员建的 abc 就是 abc@域名
+PREFIX = ""
+# 你的域名（可多个）
+DOMAINS = ["example.com"]
+DEFAULT_DOMAINS = ["example.com"]
+# 允许的地址字符：小写字母、数字、点、横线、下划线
+ADDRESS_REGEX = "[^a-z0-9._-]"
+
+# 访客不能自己建地址，只有管理员在后台创建
+ENABLE_USER_CREATE_EMAIL = false
+DISABLE_ANONYMOUS_USER_CREATE_EMAIL = true
+# 关闭用户注册 / 用户中心（不需要 KV）
+DISABLE_USER_SYSTEM = true
+
+# 前缀账号用「地址 + 密码」登录，登录页只显示密码登录
+ENABLE_ADDRESS_PASSWORD = true
+ADDRESS_PASSWORD_LOGIN_ONLY = true
+
+# 用户可以删除自己的邮件；显示已读/未读
+ENABLE_USER_DELETE_EMAIL = true
+ENABLE_MAIL_READ_STATUS = true
+
+# 只收不发
+ENABLE_AUTO_REPLY = false
+
+# 转发：每封邮件先存入平台，再原样转发到下列地址（必须是 Email Routing 里已验证的目标地址）
+FORWARD_ADDRESS_LIST = []
+
+# 大邮件分块存储，避开 D1 单行 2MB 限制
+ENABLE_RAW_MAIL_CHUNKS = true
+
+BLACK_LIST = ""
+DISABLE_SHOW_GITHUB_FOR_USER = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "domain-mail-db"
+database_id = "换成你的 database_id"

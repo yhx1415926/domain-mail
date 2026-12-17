@@ -96,15 +96,18 @@ async function forwardToAddress(
 async function forwardToGlobalAddresses(
     message: ForwardableEmailMessage,
     env: Bindings
-): Promise<void> {
+): Promise<{ forwarded: boolean }> {
+    let forwarded = false;
     try {
         const forwardAddressList = getEnvStringList(env.FORWARD_ADDRESS_LIST);
         for (const forwardAddress of forwardAddressList) {
             await message.forward(forwardAddress);
+            forwarded = true;
         }
     } catch (error) {
         console.error("forward email error", error);
     }
+    return { forwarded };
 }
 
 /**
@@ -115,8 +118,9 @@ async function forwardByRules(
     env: Bindings,
     rawEmail: string,
     receiveMail: ReceiveMail
-): Promise<{ deleteOriginal: boolean }> {
+): Promise<{ deleteOriginal: boolean, forwarded: boolean }> {
     const deleteOriginalResults: boolean[] = [];
+    let forwarded = false;
     try {
         // 获取环境变量配置
         const subdomainForwardAddressList = getJsonObjectValue<SubdomainForwardAddressList[]>(
@@ -152,6 +156,7 @@ async function forwardByRules(
                 if (normalizedDomains.some(domain => domain.length === 0)) {
                     if (rule.forward) {
                         const success = await forwardToAddress(message, env, rawEmail, rule.forward, receiveMail);
+                        forwarded ||= success;
                         deleteOriginalResults.push(success && rule.deleteOriginal === true);
                     }
                     continue;
@@ -160,6 +165,7 @@ async function forwardByRules(
                 for (const normalizedDomain of normalizedDomains) {
                     if (isDomainOrSubdomain(messageDomain, normalizedDomain) && rule.forward) {
                         const success = await forwardToAddress(message, env, rawEmail, rule.forward, receiveMail);
+                        forwarded ||= success;
                         deleteOriginalResults.push(success && rule.deleteOriginal === true);
                     }
                 }
@@ -167,6 +173,7 @@ async function forwardByRules(
                 // 域名为空，转发所有邮件
                 if (rule.forward) {
                     const success = await forwardToAddress(message, env, rawEmail, rule.forward, receiveMail);
+                    forwarded ||= success;
                     deleteOriginalResults.push(success && rule.deleteOriginal === true);
                 }
             }
@@ -175,7 +182,7 @@ async function forwardByRules(
         console.error("forward by rules error", error);
     }
     const deleteOriginal = deleteOriginalResults.some(Boolean);
-    return { deleteOriginal };
+    return { deleteOriginal, forwarded };
 }
 
 /**
@@ -186,14 +193,15 @@ async function forwardEmail(
     env: Bindings,
     rawEmail: string,
     receiveMail: ReceiveMail
-): Promise<{ deleteOriginal: boolean }> {
+): Promise<{ deleteOriginal: boolean, forwarded: boolean }> {
     // 全局转发
-    await forwardToGlobalAddresses(message, env);
+    const globalResult = await forwardToGlobalAddresses(message, env);
 
     // 规则转发
     const ruleResult = await forwardByRules(message, env, rawEmail, receiveMail);
     return {
         deleteOriginal: ruleResult.deleteOriginal,
+        forwarded: globalResult.forwarded || ruleResult.forwarded,
     };
 }
 

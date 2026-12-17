@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **This is a customized build of cloudflare_temp_email** with a new web UI, a mail trash, and a single-file deployment bundle. To deploy it, follow **[部署说明.md](部署说明.md)** (Chinese): download `worker.js` from Releases and upload it in the Cloudflare dashboard, no command line needed. The upstream README follows.
+
 <!-- markdownlint-disable-file MD033 MD045 -->
 # Cloudflare Temp Email - Free Temporary Email Service
 

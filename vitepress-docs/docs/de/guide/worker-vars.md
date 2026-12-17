@@ -16,6 +16,7 @@ Sofern eine Eintragung oder ihre Anmerkungen einen anderen Fallback beschreiben,
 | `DOMAINS`                  | JSON        | Ja      | Alle Domains für temporäres E-Mail, unterstützt mehrere Domains             | Keines                 | `["awsl.uk", "dreamhunter2333.xyz"]` |
 | `JWT_SECRET`               | Text/Geheimnis | Ja      | Geheime Schlüssel für die Signierung von JWTs, die bei Anmeldung und Authentifizierung verwendet werden. Verwenden Sie einen zufälligen String, z. B. generiert durch `openssl rand -hex 32`. | Keines | `a1b2c3d4...` |
 | `ADMIN_PASSWORDS`          | JSON        | Kein       | Admin-Konsole-Passwörte; das Anmelden mit dem Admin-Passwort ist deaktiviert, wenn nicht gesetzt.   | `[]`                 | `["123", "456"]`                     |
+| `SYSTEM_ACCOUNTS`          | JSON        | Kein       | Drei System-Anmeldenamen für `ui/`, der Reihe nach: Verwaltung, Papierkorb, Anmeldeprotokoll; als Secret speichern   | Nicht gesetzt; diese Konten können sich nicht anmelden | `["name1", "name2", "name3"]` |
 | `DISABLE_USER_SYSTEM`      | Text/JSON   | Kein       | Blocken der Benutzer-System-APIs und verbergen der Benutzerinterfaces                        | `false`              | `true` |
 | `ENABLE_USER_CREATE_EMAIL` | Text/JSON   | Kein       | Ob Benutzer Postfächer erstellen dürfen                             | `false`              | `true` |
 | `ENABLE_USER_DELETE_EMAIL` | Text/JSON   | Kein       | Ob Benutzer E-Mails löschen dürfen                                | `false`              | `true` |

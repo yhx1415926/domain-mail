@@ -35,6 +35,8 @@ res = requests.get(
 
 **注**: `/api/mails`は設計上、生のRFC822データを返すものです（例: `source`/`raw`）。`subject`、`text`、`html`などの解析済みフィールドを保証するものではありません。 読みやすいメッセージ内容が必要な場合は、クライアントサイドで生のソースを解析します（例えば `mail-parser-wasm` や `postal-mime` を使用）。
 
+メール一覧のエンドポイントは `no_count=1` に対応し、総数の集計を省略します（`count` は 0）。ポーリング時に使うと D1 の読み取りを減らせます。
+
 ## メールを要約または翻訳する {#summarize-or-translate-an-email}
 
 以下のリクエストのいずれかを使用してメールボックスJWTを送信してください。 `GET /api/settings`で`enableMailProcessing`の有効性を確認し、ソースモードについては`enableMailProcessingReadFromServer`を確認してください。 デフォルトでは、JSON形式の `{ "subject": "...", "text": "..." }` が送信され、Workerは元のメールを読んだり解析したりすることなく、メールの所有権を確認します。
@@ -104,6 +106,37 @@ response = requests.get(url, headers=headers)
 
 print(response.json())
 ```
+
+## ゴミ箱 API {#trash-api}
+
+削除したメールはまずゴミ箱に移動し、復元できます。1 回のリクエストで指定できる ID は最大 500 件です。
+
+| エンドポイント | 認証 | リクエスト本文 | 用途 |
+|---|---|---|---|
+| `POST /api/bin/move` | `Authorization: Bearer <jwt>` | `{"ids":[1,2]}` | 自分のメールをゴミ箱に移動（`ENABLE_USER_DELETE_EMAIL` が必要） |
+| `POST /admin/bin/move` | `x-admin-auth` | `{"ids":[1,2]}` / `{"address":"abc@example.com"}` | 任意のメール、または特定アドレスの全メールを移動 |
+| `GET /admin/bin?limit=30&offset=0` | `x-admin-auth` | — | ゴミ箱の一覧 |
+| `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | 元のメールボックスに復元 |
+| `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | 指定したメールを完全に削除、またはゴミ箱を空にする |
+
+## ログイン記録 API {#login-records-api}
+
+ログイン記録を新しい順に返します（90 日間保持）。次のページは `before` に前ページ最後の `id` を指定します。次の絞り込みは任意で、組み合わせられます。
+
+| パラメータ | 説明 |
+|---|---|
+| `result` | `success`、`failed`、`wrong_password`、`no_account`、`locked` |
+| `kind` | `mailbox`、`system`（システムアカウント）、`api`（API の直接呼び出し） |
+| `days` | 直近の日数（1～90） |
+| `account`, `ip` | ユーザー名または IP の完全一致 |
+| `q` | ユーザー名、IP、地域、ネットワーク、User-Agent を検索 |
+
+```http
+GET /admin/records?limit=50&before=0&result=failed
+x-admin-auth: <admin password>
+```
+
+`GET /admin/records/summary?days=7` は成功数、失敗数、失敗元の IP 数と、失敗が多いユーザー名と IP を各 5 件返します。
 
 ## 管理者用メール削除API {#admin-delete-mail-api}
 

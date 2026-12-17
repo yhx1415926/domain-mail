@@ -35,6 +35,8 @@ res = requests.get(
 
 **注意**：`/api/mails` 按设计返回的是原始 RFC822 数据（如 `source`/`raw`），不保证直接包含 `subject`、`text`、`html` 等已解析字段。若要直接读取正文，请在客户端侧解析 `raw`（例如 `mail-parser-wasm`、`postal-mime`）。
 
+邮件列表接口支持 `no_count=1`：跳过总数统计（`count` 返回 0），适合定时轮询，可减少 D1 读取。
+
 ## 邮件摘要或翻译
 
 使用邮箱 JWT 调用下列接口。通过 `GET /api/settings` 的 `enableMailProcessing` 确认可用性，`enableMailProcessingReadFromServer` 表示取信模式。默认传 JSON `{ "subject": "...", "text": "..." }`；Worker 校验邮件归属，不读取或解析原信。
@@ -104,6 +106,37 @@ response = requests.get(url, headers=headers)
 
 print(response.json())
 ```
+
+## 回收站 API
+
+删除的邮件先进回收站，可以恢复。每次最多传 500 个 ID。
+
+| 接口 | 鉴权 | 请求体 | 作用 |
+|---|---|---|---|
+| `POST /api/bin/move` | `Authorization: Bearer <jwt>` | `{"ids":[1,2]}` | 把自己的邮件移入回收站，需开启 `ENABLE_USER_DELETE_EMAIL` |
+| `POST /admin/bin/move` | `x-admin-auth` | `{"ids":[1,2]}` / `{"address":"abc@example.com"}` | 移入任意邮件，或某个邮箱地址的全部邮件 |
+| `GET /admin/bin?limit=30&offset=0` | `x-admin-auth` | — | 回收站列表 |
+| `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | 恢复到原邮箱 |
+| `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | 彻底删除指定邮件，或清空回收站 |
+
+## 登录记录 API
+
+按时间倒序返回登录记录，保留 90 天。翻页时把 `before` 设为上一页最后一条的 `id`。以下筛选参数都可选，可以组合：
+
+| 参数 | 说明 |
+|---|---|
+| `result` | `success`、`failed`、`wrong_password`、`no_account`、`locked` |
+| `kind` | `mailbox`（邮箱地址）、`system`（系统账户）、`api`（直接调用接口） |
+| `days` | 最近几天，1–90 |
+| `account`, `ip` | 用户名或 IP，完全匹配 |
+| `q` | 搜索用户名、IP、地区、运营商和浏览器标识 |
+
+```http
+GET /admin/records?limit=50&before=0&result=failed
+x-admin-auth: <admin password>
+```
+
+`GET /admin/records/summary?days=7` 返回成功和失败次数、失败来源 IP 数，以及失败最多的 5 个用户名和 5 个 IP。
 
 ## admin 删除邮件 API
 

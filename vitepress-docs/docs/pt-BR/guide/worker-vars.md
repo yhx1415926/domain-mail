@@ -16,6 +16,7 @@ A menos que uma entrada ou suas notas descrevam um fallback diferente, um boolea
 | `DOMAINS`                  | JSON        | Sim      | Todos os domínios para e-mails temporários, suporta múltiplos domínios             | Nenhum                 | `["awsl.uk", "dreamhunter2333.xyz"]` |
 | `JWT_SECRET`               | Texto/Senha | Sim      | Chave secreta para assinar JWTs usada no login e autenticação. Use uma string aleatória, por exemplo, gerada via `openssl rand -hex 32`. | Nenhum | `a1b2c3d4...` |
 | `ADMIN_PASSWORDS`          | JSON        | Não       | Senhas do console administrativo; o login com senha de administrador é desativado quando não definido   | `[]`                 | `["123", "456"]`                     |
+| `SYSTEM_ACCOUNTS`          | JSON        | Não       | Três nomes de login do sistema para `ui/`, na ordem: painel de administração, lixeira e registro de acessos; armazene como segredo   | Não definido; essas contas não podem entrar | `["name1", "name2", "name3"]` |
 | `DISABLE_USER_SYSTEM`      | Texto/JSON   | Não       | Bloquear as APIs do sistema de usuário e ocultar as interfaces do usuário                        | `false`              | `true` |
 | `ENABLE_USER_CREATE_EMAIL` | Texto/JSON   | Não       | Permitir que os usuários criem caixas postais                             | `false`              | `true` |
 | `ENABLE_USER_DELETE_EMAIL` | Texto/JSON   | Não       | Permitir que os usuários apaguem e-mails                                | `false`              | `true` |

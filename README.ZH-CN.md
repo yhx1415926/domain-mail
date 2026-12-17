@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **这是 cloudflare_temp_email 的定制版**，增加了新前端、邮件回收站和单文件部署包。部署请看 **[部署说明.md](部署说明.md)**：从 Releases 下载 `worker.js`，在 Cloudflare 控制台上传即可，不需要命令行。下面是上游项目的原始说明。
+
 <!-- markdownlint-disable-file MD033 MD045 -->
 # Cloudflare 临时邮箱 - 免费搭建临时邮件服务
 

@@ -21,10 +21,14 @@ export async function decompressBlob(buffer: ArrayBuffer): Promise<string> {
 // against the per-invocation limit, while bounding how much chunk data is held at once.
 const CHUNKED_MAILS_PER_BATCH = 10;
 
-async function loadRawMailChunks(db: D1Database, chunkKeys: string[]): Promise<Map<string, RawMailChunk[]>> {
+type ChunkTable = 'raw_mail_chunks' | 'trash_mail_chunks';
+
+async function loadRawMailChunks(
+    db: D1Database, chunkKeys: string[], table: ChunkTable = 'raw_mail_chunks',
+): Promise<Map<string, RawMailChunk[]>> {
     if (chunkKeys.length === 0) return new Map();
     const results = await db.batch<RawMailChunk>(chunkKeys.map(chunkKey => db.prepare(
-        `SELECT seq, data FROM raw_mail_chunks WHERE chunk_key = ? ORDER BY seq`
+        `SELECT seq, data FROM ${table} WHERE chunk_key = ? ORDER BY seq`
     ).bind(chunkKey)));
     return new Map(chunkKeys.map((chunkKey, index) => [chunkKey, results[index].results]));
 }
@@ -101,7 +105,9 @@ function withRaw(row: RawMailRow, raw: string): RawMailRow {
  * reading chunks for a group of chunked mails in one batch and decompressing
  * one mail at a time.
  */
-export async function resolveRawEmailList(db: D1Database, rows: RawMailRow[]): Promise<RawMailRow[]> {
+export async function resolveRawEmailList(
+    db: D1Database, rows: RawMailRow[], table: ChunkTable = 'raw_mail_chunks',
+): Promise<RawMailRow[]> {
     if (!rows.some(row => row.raw_chunk_key)) {
         return Promise.all(rows.map(async row => withRaw(row, await resolveLoadedRawEmail(row))));
     }
@@ -109,7 +115,7 @@ export async function resolveRawEmailList(db: D1Database, rows: RawMailRow[]): P
     let group: RawMailRow[] = [];
     let chunkKeys: string[] = [];
     const resolveGroup = async () => {
-        const chunks = await loadRawMailChunks(db, chunkKeys);
+        const chunks = await loadRawMailChunks(db, chunkKeys, table);
         for (const row of group) resolved.push(withRaw(row, await resolveLoadedRawEmail(row, chunks)));
         group = [];
         chunkKeys = [];

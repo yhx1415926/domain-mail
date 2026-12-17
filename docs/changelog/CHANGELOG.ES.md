@@ -19,6 +19,10 @@
 - feat: |Buzón| Añadir resúmenes a petición y traducción in situ, incluyendo correos electrónicos en HTML. Los lectores pueden volver al formato original mientras se carga el resumen, y cambiar entre lectores de escritorio y móviles restaura el formato original. Activar el servicio de IA del sitio con `ENABLE_MAIL_PROCESSING` (desactivado por defecto). Soporta Workers AI, OpenAI Chat Completions, OpenAI Responses y Claude Messages, y utiliza la lista de permisos de direcciones de IA existente. El idioma de traducción puede seleccionarse en Configuración de Mailbox (#1243, #1244).
 - feat: |Buzón| Agregar la bandera de característica `ENABLE_ADDRESS_EXPIRY` (por defecto `false`); cuando esté activada, soportará el parámetro opcional `expiresAt` al crear direcciones a través de la API (`/api/new_address`, `/admin/new_address`) y la interfaz web (por defecto nunca expira), impondrá la expiración en la autenticación de buzones compartidos y en las verificaciones de usuarios con una dirección única, y limpiará las direcciones expiradas en lotes cron limitados; actualizar el esquema de base de datos a `v0.0.11` (migrar la base de datos antes de activarla; la eliminación real depende del horario cron y del progreso de la limpieza; desactivar detiene la aplicación de la expiración y la limpieza sin borrar los plazos guardados; las implementaciones existentes deben ejecutar `Admin -> Quick Setup -> Database -> Migrate Database`, o `db/2026-11-18-address-expires-at.sql` si ya se encuentra en `v0.0.10`).
 - feat: |Almacenamiento de correo| Agregar `ENABLE_RAW_MAIL_CHUNKS` (desactivado por defecto): cuando está activado, los correos nuevos cuyo contenido bruto (o datos gzip) supera 1,000,000 bytes se almacenan en bloques en una nueva tabla `raw_mail_chunks`, de modo que ya no falla el límite de 2MB de filas de D1; la fila del correo y todos los bloques se escriben en un único lote, se reensamblan en orden al leerse y se eliminan mediante una clave foránea en cascada cuando se eliminan correos, direcciones o correos caducados; los correos más pequeños y los correos nuevos, mientras el flag esté desactivado, mantienen el formato existente, y los correos en bloques permanecen legibles después de desactivar el flag; el esquema de base de datos `v0.0.12` es necesario solo para habilitar escrituras en bloques (`Admin -> Quick Setup -> Database -> Migrate Database`, o `db/2026-11-23-raw-mail-chunks.sql` si ya está en `v0.0.11`; hasta entonces, los correos grandes se almacenan como antes, incluso con el flag activado).
+- feat: |Papelera| Añade una papelera de correo con restauración y eliminación definitiva, una nueva interfaz web en `ui/` y una compilación de `worker.js` en un solo archivo para desplegar desde el panel (`scripts/build-standalone.mjs`)
+- feat: |Registro de accesos| Registra durante 90 días la cuenta, el resultado, la IP, la región y el dispositivo de cada acceso web; los intentos fallidos conservan el nombre de usuario escrito; permite filtrar por resultado, tipo de cuenta y fecha, buscar y ver los nombres e IP con más fallos
+- feat: |Acceso| Los nombres de acceso de la consola, la papelera y el registro se definen con el nuevo secreto `SYSTEM_ACCOUNTS` en lugar de ser fijos; bloquea una IP durante 15 minutos tras 10 contraseñas incorrectas, también en las API de administración; devuelve el mismo error para direcciones inexistentes y contraseñas incorrectas
+- feat: |Página de acceso| Añade a `ui/` un sobre 3D decorativo que muestra la dirección escrita, guarda la carta al teclear la contraseña y se sella al iniciar sesión
 
 ### Correcciones de errores
 
@@ -34,6 +38,8 @@
 - fix: |Buzón| Traduce la columna de vencimiento del buzón en las listas de administradores y usuarios al español, portugués brasileño, japonés y alemán.
 - fix: |Proxy SMTP| Envíe `basic_password` como `x-custom-auth` al enviar correos, de modo que el SMTP ya no fallará con 401 cuando el worker establezca `PASSWORDS`.
 - fix: |Buzón| Con la `ADDRESS_REGEX` predeterminada, los nombres de direcciones ingresados manualmente (incluidas las llamadas a la API) se convierten a minúsculas antes de filtrarse, por lo que `Alice` genera `alice@...` en lugar de `lice@...`; las reglas personalizadas de `ADDRESS_REGEX` permanecen sin cambios.
+- fix: |Papelera| Conserva el cuerpo de los correos grandes almacenados en fragmentos al moverlos a la papelera y permite mover más de 100 mensajes a la vez
+- fix: |Recepción| Rechaza los correos que no se pudieron guardar ni reenviar, en lugar de descartarlos sin aviso
 
 ### Mejoras
 
@@ -50,6 +56,7 @@
 - refactor: |Vencimiento de dirección| Extraer los controles de vencimiento compartidos, eliminar las consultas duplicadas y los envoltorios de fallback, validar el formato y la zona horaria de `expiresAt` (una fecha futura válida antes del 2100 UTC), omitir `expires_at` de las respuestas de creación y añadir la columna de vencimiento únicamente durante la migración de versión.
 - docs: |Configuración de la cuenta| Distinguir el bloqueo de nombres al crear buzones del bloqueo de remitentes entrantes y explicar que los mensajes coincidentes se rechazan y no llegan a la papelera (#983)
 - docs: |Configuración de la cuenta| Corregir la ruta del menú para bloquear remitentes y documentar el requisito de KV al guardar y la alternativa `BLACK_LIST`.
+- perf: |Lista de correos| Añade `no_count=1` a las API de listas y actualiza los totales de `ui/` cada 5 minutos en lugar de en cada sondeo, para reducir las lecturas de D1
 
 ## v1.14.0
 

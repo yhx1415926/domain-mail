@@ -35,6 +35,8 @@ res = requests.get(
 
 **Nota**: `/api/mails` retorna dados brutos do RFC822 por design (por exemplo `source`/`raw`), e não garante campos processados como `subject`, `text` ou `html`. Parse o código bruto no lado do cliente (por exemplo, com `mail-parser-wasm` ou `postal-mime`) se você precisar de conteúdo de mensagem legível.
 
+Os endpoints de lista de e-mails aceitam `no_count=1` para omitir o total (`count` será 0). Use-o em consultas periódicas para reduzir leituras do D1.
+
 ## Resumir ou traduzir um e-mail {#summarize-or-translate-an-email}
 
 Envie o JWT da caixa postal com qualquer uma das solicitações abaixo. Verifique `enableMailProcessing` em `GET /api/settings` para a disponibilidade e `enableMailProcessingReadFromServer` para o modo de origem. Por padrão, envia JSON `{ "subject": "...", "text": "..." }`; o Worker verifica a propriedade do e-mail sem ler ou analisar o conteúdo original.
@@ -104,6 +106,37 @@ response = requests.get(url, headers=headers)
 
 print(response.json())
 ```
+
+## API da lixeira {#trash-api}
+
+Os e-mails excluídos vão primeiro para a lixeira e podem ser restaurados. Envie no máximo 500 IDs por solicitação.
+
+| Endpoint | Autenticação | Corpo | Função |
+|---|---|---|---|
+| `POST /api/bin/move` | `Authorization: Bearer <jwt>` | `{"ids":[1,2]}` | Move seus próprios e-mails para a lixeira; requer `ENABLE_USER_DELETE_EMAIL` |
+| `POST /admin/bin/move` | `x-admin-auth` | `{"ids":[1,2]}` / `{"address":"abc@example.com"}` | Move qualquer e-mail ou todos os de um endereço |
+| `GET /admin/bin?limit=30&offset=0` | `x-admin-auth` | — | Lista a lixeira |
+| `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | Restaura na caixa de correio original |
+| `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | Exclui permanentemente os e-mails indicados ou esvazia a lixeira |
+
+## API do registro de acessos {#login-records-api}
+
+Retorna os acessos, do mais recente ao mais antigo, mantidos por 90 dias. Para paginar, defina `before` como o último `id` da página anterior. Estes filtros são opcionais e podem ser combinados:
+
+| Parâmetro | Descrição |
+|---|---|
+| `result` | `success`, `failed`, `wrong_password`, `no_account` ou `locked` |
+| `kind` | `mailbox`, `system` (contas do sistema) ou `api` (chamadas diretas à API) |
+| `days` | Últimos dias, 1–90 |
+| `account`, `ip` | Nome de usuário ou IP exatos |
+| `q` | Busca em nome de usuário, IP, região, rede e user agent |
+
+```http
+GET /admin/records?limit=50&before=0&result=failed
+x-admin-auth: <admin password>
+```
+
+`GET /admin/records/summary?days=7` retorna o número de acessos e falhas, o número de IPs com falhas e os 5 nomes de usuário e 5 IPs com mais falhas.
 
 ## Admin Excluir E-mail API {#admin-delete-mail-api}
 

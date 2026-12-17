@@ -74,7 +74,6 @@ async function receiveEmail(
         env, message.from, toAddress, message_id, parsedEmailContext.rawEmail
     ).then(({ success, meta }) => {
         if (!success) {
-            message.setReject(`Failed save message to ${toAddress}`);
             console.error(`Failed save message from ${message.from} to ${toAddress}`);
         }
         return success ? meta.last_row_id : undefined;
@@ -85,10 +84,16 @@ async function receiveEmail(
     if (storedMailId) onStored?.();
 
     // forward email
-    const { deleteOriginal: deleteAfterForward } = allowForward
+    const { deleteOriginal: deleteAfterForward, forwarded } = allowForward
         ? await forwardEmail(message, env, rawEmail,
             (targetMessage, onTargetStored) => receiveEmail(targetMessage, env, ctx, false, onTargetStored))
-        : { deleteOriginal: false };
+        : { deleteOriginal: false, forwarded: false };
+
+    // neither stored nor forwarded: reject, so the sender learns the mail was not delivered
+    if (!storedMailId && !forwarded) {
+        message.setReject(`Failed save message to ${toAddress}`);
+        return;
+    }
 
     // AI email content extraction
     const aiExtractResult = await extractEmailInfo(parsedEmailContext, env, storedMailId, toAddress);

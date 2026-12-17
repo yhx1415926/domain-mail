@@ -1,0 +1,5 @@
+# 仅供 scripts/build-standalone.mjs 打包使用，不用于部署
+name = "domain-mail-standalone"
+main = "src/standalone.ts"
+compatibility_date = "2025-04-01"
+compatibility_flags = [ "nodejs_compat" ]

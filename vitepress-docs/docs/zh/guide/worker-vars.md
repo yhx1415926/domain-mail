@@ -16,6 +16,7 @@
 | `DOMAINS`                  | JSON        | 是       | 用于临时邮箱的所有域名，支持多个域名       | 无              | `["awsl.uk", "dreamhunter2333.xyz"]` |
 | `JWT_SECRET`               | 文本/Secret | 是       | 用于签名 JWT 的密钥，JWT 用于登录鉴权。请使用随机字符串，例如通过 `openssl rand -hex 32` 生成 | 无 | `a1b2c3d4...` |
 | `ADMIN_PASSWORDS`          | JSON        | 否       | 管理后台密码；不配置时禁用管理员密码登录   | `[]`            | `["123", "456"]`                     |
+| `SYSTEM_ACCOUNTS`          | JSON        | 否       | `ui/` 使用的三个系统登录名，依次为管理后台、回收站、登录记录；建议存为 Secret   | 未设置，系统账户无法登录 | `["name1", "name2", "name3"]` |
 | `DISABLE_USER_SYSTEM`      | 文本/JSON   | 否       | 拦截用户系统接口，隐藏前端用户界面         | `false`         | `true` |
 | `ENABLE_USER_CREATE_EMAIL` | 文本/JSON   | 否       | 是否允许用户创建邮箱                       | `false`         | `true` |
 | `ENABLE_USER_DELETE_EMAIL` | 文本/JSON   | 否       | 是否允许用户删除邮件                       | `false`         | `true` |

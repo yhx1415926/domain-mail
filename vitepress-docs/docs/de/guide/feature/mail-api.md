@@ -35,6 +35,8 @@ res = requests.get(
 
 **Hinweis**: `/api/mails` gibt von vornherein Roh-RFC822-Daten zurück (z. B. `source`/`raw`) und garantiert keine verarbeiteten Felder wie `subject`, `text` oder `html`. Verarbeiten Sie die Rohquelle auf der Client-Seite (z. B. mit `mail-parser-wasm` oder `postal-mime`), wenn Sie lesbigen Nachrichteninhalt benötigen.
 
+Die E-Mail-Listen-Endpunkte akzeptieren `no_count=1`, um die Gesamtzahl auszulassen (`count` ist dann 0). Beim regelmäßigen Abfragen verringert das die D1-Lesezugriffe.
+
 ## Zusammenfassen oder übersetzen eines E-Mails {#summarize-or-translate-an-email}
 
 Senden Sie das Postfach-JWT über die untenstehende Anfrage. Prüfen Sie `enableMailProcessing` in `GET /api/settings` auf Verfügbarkeit und `enableMailProcessingReadFromServer` für den Quellmodus. Standardmäßig wird das JSON `{ "subject": "...", "text": "..." }` gesendet; der Worker überprüft die Eigentümerschaft der E-Mail, ohne den ursprünglichen Inhalt zu lesen oder zu analysieren.
@@ -104,6 +106,37 @@ response = requests.get(url, headers=headers)
 
 print(response.json())
 ```
+
+## Papierkorb-API {#trash-api}
+
+Gelöschte E-Mails landen zuerst im Papierkorb und können wiederhergestellt werden. Pro Anfrage sind höchstens 500 IDs erlaubt.
+
+| Endpunkt | Authentifizierung | Anfragetext | Zweck |
+|---|---|---|---|
+| `POST /api/bin/move` | `Authorization: Bearer <jwt>` | `{"ids":[1,2]}` | Verschiebt eigene E-Mails in den Papierkorb; erfordert `ENABLE_USER_DELETE_EMAIL` |
+| `POST /admin/bin/move` | `x-admin-auth` | `{"ids":[1,2]}` / `{"address":"abc@example.com"}` | Verschiebt beliebige E-Mails oder alle E-Mails einer Adresse |
+| `GET /admin/bin?limit=30&offset=0` | `x-admin-auth` | — | Listet den Papierkorb auf |
+| `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | Stellt im ursprünglichen Postfach wieder her |
+| `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | Löscht die angegebenen E-Mails endgültig oder leert den Papierkorb |
+
+## Anmeldeprotokoll-API {#login-records-api}
+
+Gibt Anmeldungen zurück, neueste zuerst, 90 Tage lang aufbewahrt. Zum Blättern `before` auf die letzte `id` der vorherigen Seite setzen. Diese Filter sind optional und kombinierbar:
+
+| Parameter | Beschreibung |
+|---|---|
+| `result` | `success`, `failed`, `wrong_password`, `no_account` oder `locked` |
+| `kind` | `mailbox`, `system` (Systemkonten) oder `api` (direkte API-Aufrufe) |
+| `days` | Letzte Tage, 1–90 |
+| `account`, `ip` | Exakter Benutzername oder exakte IP |
+| `q` | Durchsucht Benutzername, IP, Region, Netzwerk und User-Agent |
+
+```http
+GET /admin/records?limit=50&before=0&result=failed
+x-admin-auth: <admin password>
+```
+
+`GET /admin/records/summary?days=7` liefert die Anzahl erfolgreicher und fehlgeschlagener Anmeldungen, die Anzahl der IPs mit Fehlversuchen sowie die 5 Benutzernamen und 5 IPs mit den meisten Fehlversuchen.
 
 ## Admin: E-Mail-API löschen {#admin-delete-mail-api}
 

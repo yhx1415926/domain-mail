@@ -16,6 +16,7 @@
 | `DOMAINS`                  | JSON        | はい      | 一時的なメール用のドメインがすべて対応し、複数のドメインをサポート             | なし                 | `["awsl.uk", "dreamhunter2333.xyz"]` |
 | `JWT_SECRET`               | テキスト/シークレット | はい      | ログインや認証で使用されるJWTの署名に使用される秘密キーです。`openssl rand -hex 32`で生成されたようなランダムな文字列を使用してください。 | なし | `a1b2c3d4...` |
 | `ADMIN_PASSWORDS`          | JSON        | いいえ       | 管理コンソールのパスワード；管理パスワードログインは設定されていない場合、無効になります   | `[]`                 | `["123", "456"]`                     |
+| `SYSTEM_ACCOUNTS`          | JSON        | いいえ       | `ui/` で使う 3 つのシステムログイン名（順に管理画面、ゴミ箱、ログイン記録）。Secret として保存することを推奨   | 未設定；システムアカウントはログイン不可 | `["name1", "name2", "name3"]` |
 | `DISABLE_USER_SYSTEM`      | テキスト/JSON   | いいえ       | ユーザーシステムAPIをブロックし、ユーザーインターフェースを隠す                        | `false`              | `true` |
 | `ENABLE_USER_CREATE_EMAIL` | テキスト/JSON   | いいえ       | ユーザーがメールボックスを作成できるかどうか                             | `false`              | `true` |
 | `ENABLE_USER_DELETE_EMAIL` | テキスト/JSON   | いいえ       | ユーザーがメールを削除できるかどうか                                | `false`              | `true` |

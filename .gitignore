@@ -146,3 +146,9 @@ e2e/.e2e-pids
 
 # SMTP/IMAP proxy persisted IMAP flags (local dev / bare-metal runs)
 smtp_proxy_server/data/
+
+# 本平台新增：构建产物与本机运维记录
+release/
+standalone_assets.generated.ts
+*.local.md
+*.local.toml

@@ -19,6 +19,10 @@
 - feat: |Caixa postal| Adicione resumos sob demanda e traduções no local, incluindo e-mails em HTML. Os leitores podem voltar para o original enquanto o resumo está carregando, e mudar entre leitores de desktop e móvel restaura o original. Ative o serviço de IA do site com `ENABLE_MAIL_PROCESSING` (desativado por padrão). Suporta Workers AI, OpenAI Chat Completions, OpenAI Responses e Claude Messages, e utiliza a lista de permissões de endereços de IA existente. A linguagem de tradução pode ser selecionada nas Configurações do Mailbox (#1243, #1244).
 - feat: |Caixa postal| Adicione a bandeira de recursos `ENABLE_ADDRESS_EXPIRY` (padrão `false`); quando ativada, suporte a opcional `expiresAt` de expiração ao criar endereços via API (`/api/new_address`, `/admin/new_address`) e UI web (padrão: nunca expira); imponha a expiração na autenticação de caixas postais compartilhadas e nas verificações de usuários com um único endereço; e limpe endereços expirados em lotes cron limitados; atualize o esquema do banco de dados para `v0.0.11` (migre o banco de dados antes de ativar; a exclusão real depende do cron e do progresso da limpeza; desativar interrompe a aplicação da expiração e a limpeza sem apagar os prazos salvos; implantações existentes devem executar `Admin -> Quick Setup -> Database -> Migrate Database`, ou `db/2026-11-18-address-expires-at.sql` se já estiverem na versão `v0.0.10`).
 - feat: |Armazenamento de e-mails| Adicione `ENABLE_RAW_MAIL_CHUNKS` (desativado por padrão): quando ativado, e-mails cujo conteúdo bruto (ou dados gzip) excede 1.000.000 bytes são armazenados em blocos em uma nova tabela `raw_mail_chunks`, evitando o limite de 2MB de linhas do D1; a linha do e-mail e todos os blocos são escritos em um único lote, reorganizados em ordem ao serem lidos e removidos por meio de chaves estrangeiras em cascata quando o e-mail, endereços ou e-mails expirados são excluídos; e-mails menores e e-mails novos, enquanto a bandeira estiver desativada, mantêm o formato existente, e e-mails em blocos permanecem legíveis após a desativação da bandeira; o esquema de banco de dados `v0.0.12` é necessário apenas para habilitar escrita em blocos (`Admin -> Quick Setup -> Database -> Migrate Database`, ou `db/2026-11-23-raw-mail-chunks.sql` se já estiver na versão `v0.0.11`; até então, e-mails grandes são armazenados como antes, mesmo com a bandeira ativada).
+- feat: |Lixeira| Adiciona uma lixeira de e-mails com restauração e exclusão permanente, uma nova interface web em `ui/` e uma compilação de `worker.js` em arquivo único para implantação pelo painel (`scripts/build-standalone.mjs`)
+- feat: |Registro de acessos| Registra por 90 dias a conta, o resultado, o IP, a região e o dispositivo de cada login na web; tentativas com falha guardam o nome de usuário digitado; permite filtrar por resultado, tipo de conta e período, buscar e ver os nomes e IPs com mais falhas
+- feat: |Login| Os nomes de login do painel, da lixeira e do registro de acessos passam a ser definidos pelo novo segredo `SYSTEM_ACCOUNTS`, em vez de fixos; bloqueia um IP por 15 minutos após 10 senhas incorretas, inclusive nas APIs de administração; retorna o mesmo erro para endereços inexistentes e senhas incorretas
+- feat: |Página de login| Adiciona a `ui/` um envelope 3D decorativo que mostra o endereço digitado, guarda a carta conforme a senha é digitada e é lacrado ao entrar
 
 ### Correções de erros
 
@@ -34,6 +38,8 @@
 - fix: |Caixa postal| Traduza a coluna de expiração da caixa postal nas listas de administradores e usuários para espanhol, português do brasil, japonês e alemão
 - fix: |Proxy SMTP| Envie `basic_password` como `x-custom-auth` ao enviar e-mails, para que o SMTP não falhe com 401 quando o worker definir `PASSWORDS`.
 - fix: |Caixa postal| Com o `ADDRESS_REGEX` padrão, os nomes de endereço fornecidos manualmente, inclusive pela API, são convertidos para minúsculas antes da filtragem, de modo que `Alice` cria `alice@...` em vez de `lice@...`; as regras personalizadas do `ADDRESS_REGEX` permanecem inalteradas.
+- fix: |Lixeira| Preserva o corpo de e-mails grandes armazenados em partes ao movê-los para a lixeira e permite mover mais de 100 mensagens de uma vez
+- fix: |Recebimento| Rejeita e-mails que não puderam ser salvos nem encaminhados, em vez de descartá-los silenciosamente
 
 ### Melhorias
 
@@ -50,6 +56,7 @@
 - refactor: |Expiração do endereço| Extraia os verificadores de expiração compartilhados, remova consultas duplicadas e as embalagens de fallback, valide o formato e o fuso horário de `expiresAt` (uma data futura válida antes de 2100 UTC), exclua `expires_at` das respostas de criação e adicione a coluna de expiração apenas durante a migração de versão.
 - docs: |Configurações da conta| Distinguir o bloqueio de nomes na criação de caixas postais do bloqueio de remetentes e explicar que as mensagens correspondentes são rejeitadas e não vão para a lixeira (#983)
 - docs: |Configurações da conta| Corrigir o caminho do menu para bloqueio de remetentes e documentar o requisito de KV ao salvar e a alternativa `BLACK_LIST`.
+- perf: |Lista de e-mails| Adiciona `no_count=1` às APIs de lista e atualiza os totais de `ui/` a cada 5 minutos, em vez de a cada consulta, para reduzir leituras do D1
 
 ## v1.14.0
 

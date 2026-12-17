@@ -16,6 +16,7 @@ Unless an entry or its notes describe a different fallback, a `Text/JSON` boolea
 | `DOMAINS`                  | JSON        | Yes      | All domains for temporary email, supports multiple domains             | None                 | `["awsl.uk", "dreamhunter2333.xyz"]` |
 | `JWT_SECRET`               | Text/Secret | Yes      | Secret key for signing JWTs used in login and authentication. Use a random string, e.g. generated via `openssl rand -hex 32` | None | `a1b2c3d4...` |
 | `ADMIN_PASSWORDS`          | JSON        | No       | Admin console passwords; admin password login is disabled when unset   | `[]`                 | `["123", "456"]`                     |
+| `SYSTEM_ACCOUNTS`          | JSON        | No       | JSON array of three sign-in names used by `ui/`, in order: admin console, recycle bin, sign-in records; store it as a secret   | Unset; these accounts cannot sign in | `["name1", "name2", "name3"]` |
 | `DISABLE_USER_SYSTEM`      | Text/JSON   | No       | Block user system APIs and hide user interfaces                        | `false`              | `true` |
 | `ENABLE_USER_CREATE_EMAIL` | Text/JSON   | No       | Whether to allow users to create mailboxes                             | `false`              | `true` |
 | `ENABLE_USER_DELETE_EMAIL` | Text/JSON   | No       | Whether to allow users to delete emails                                | `false`              | `true` |

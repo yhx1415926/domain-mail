@@ -19,6 +19,10 @@
 - feat: |Mailbox| Add on-demand summaries and in-place translation, including HTML emails. Readers can switch back to the original while a summary is loading, and switching between desktop and mobile readers restores the original. Enable the site's AI service with `ENABLE_MAIL_PROCESSING` (off by default). It supports Workers AI, OpenAI Chat Completions, OpenAI Responses, and Claude Messages and uses the existing AI address allowlist. The translation language can be selected in Mailbox Settings (#1243, #1244).
 - feat: |Mailbox| Add `ENABLE_ADDRESS_EXPIRY` feature flag (default `false`); when enabled, support optional `expiresAt` expiration when creating addresses via API (`/api/new_address`, `/admin/new_address`) and Web UI (defaults to never expiring), enforce expiry in shared mailbox auth and single-address user checks, and clean up expired addresses in bounded cron batches; upgrade database schema to `v0.0.11` (migrate database before enabling; actual deletion depends on cron schedule and cleanup progress; disabling pauses enforcement and cleanup without erasing saved deadlines; existing deployments must run `Admin -> Quick Setup -> Database -> Migrate Database`, or `db/2026-11-18-address-expires-at.sql` if already on `v0.0.10`)
 - feat: |Mail Storage| Add `ENABLE_RAW_MAIL_CHUNKS` (off by default): when enabled, new mail whose raw content (or gzip data) exceeds 1,000,000 bytes is stored in chunks in a new `raw_mail_chunks` table, so it no longer fails D1's 2MB row limit; the mail row and all chunks are written in one batch, reassembled in order on read, and removed through a cascading foreign key when mail, addresses or expired mail are deleted; smaller mail, and new mail while the flag is off, keeps the existing format, and chunked mail stays readable after the flag is turned off; database schema `v0.0.12` is needed only to enable chunked writes (`Admin -> Quick Setup -> Database -> Migrate Database`, or `db/2026-11-23-raw-mail-chunks.sql` if already on `v0.0.11`; until then large mail is stored as before even with the flag on)
+- feat: |Trash| Add a mail trash with restore and permanent deletion, a new web UI in `ui/`, and a single-file `worker.js` build for dashboard deployment (`scripts/build-standalone.mjs`)
+- feat: |Login Records| Record web logins with account, result, IP, region, and device for 90 days; failed attempts keep the user name that was typed; filter by result, account type and time, search, and see the most-tried user names and IPs
+- feat: |Sign-in| Set the sign-in names of the admin console, recycle bin, and login records with the new `SYSTEM_ACCOUNTS` secret instead of fixed names; lock an IP for 15 minutes after 10 wrong passwords, including admin APIs; return the same error for unknown addresses and wrong passwords
+- feat: |Login Page| Add a decorative 3D envelope to `ui/` that shows the address being typed, takes in the letter with the password, and is sealed on sign-in
 
 ### Bug Fixes
 
@@ -34,6 +38,8 @@
 - fix: |Mailbox| Translate the mailbox expiry column in the admin and user lists into Spanish, Brazilian Portuguese, Japanese, and German
 - fix: |SMTP Proxy| Send `basic_password` as `x-custom-auth` when sending mail, so SMTP sends no longer fail with 401 when the worker sets `PASSWORDS`
 - fix: |Mailbox| With the default `ADDRESS_REGEX`, lowercase manually supplied address names (including API calls) before filtering, so `Alice` creates `alice@...` instead of `lice@...`; custom `ADDRESS_REGEX` rules are unchanged
+- fix: |Trash| Keep the body of large chunked mail when it is moved to the trash, and support moving more than 100 messages at once
+- fix: |Mail Receiving| Reject mail that could be neither stored nor forwarded, instead of dropping it silently
 
 ### Improvements
 
@@ -50,6 +56,7 @@
 - refactor: |Address Expiry| Extract shared expiry checks, remove duplicate queries and fallback wrappers, validate the format and time zone of `expiresAt` (a valid future date before 2100 UTC), omit `expires_at` from creation responses, and add the expiry column only during version migration
 - docs: |Account Settings| Distinguish mailbox-creation address blocking from received-sender blocking and document that matching messages are rejected rather than moved to trash (#983)
 - docs: |Account Settings| Document the sender blocklist menu path, the KV requirement for saving, and the `BLACK_LIST` alternative.
+- perf: |Mail List| Add `no_count=1` to the mail list APIs and refresh totals in `ui/` every 5 minutes instead of on every poll, to reduce D1 reads
 
 ## v1.14.0
 

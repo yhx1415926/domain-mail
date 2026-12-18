@@ -119,6 +119,17 @@ Los correos eliminados pasan primero a la papelera y se pueden restaurar. Envíe
 | `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | Restaura en el buzón original |
 | `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | Elimina definitivamente los correos indicados o vacía la papelera |
 
+## API de grupos de direcciones {#address-groups-api}
+
+Agrupa direcciones de destinatario y detiene el reenvío por grupo. En un grupo con `forward` en `false`, el correo se sigue recibiendo y guardando, pero ya no se reenvía a `FORWARD_ADDRESS_LIST` ni mediante reglas de reenvío. Las direcciones sin grupo se reenvían como siempre. Cada dirección pertenece como máximo a un grupo.
+
+| Endpoint | Autenticación | Cuerpo | Función |
+|---|---|---|---|
+| `GET /admin/address_groups` | `x-admin-auth` | — | Lista todos los grupos (`groups`) y los destinos de reenvío (`targets`) |
+| `POST /admin/address_groups` | `x-admin-auth` | `{"name":"shopping","addresses":["abc@example.com"],"forward":false}` | Crea un grupo. Para editarlo, añade `previous_name` (su nombre actual); los miembros se reemplazan |
+| `POST /admin/address_groups/move` | `x-admin-auth` | `{"address":"abc@example.com","group":"shopping"}` | Mueve una dirección; `null` en `group` la saca de su grupo |
+| `POST /admin/address_groups/delete` | `x-admin-auth` | `{"name":"shopping"}` | Elimina un grupo; las direcciones y el correo se conservan |
+
 ## API del registro de accesos {#login-records-api}
 
 Devuelve los accesos, del más reciente al más antiguo, conservados durante 90 días. Para paginar, asigne a `before` el último `id` de la página anterior. Estos filtros son opcionales y se pueden combinar:

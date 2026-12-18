@@ -23,6 +23,7 @@
 - feat: |Registro de acessos| Registra por 90 dias a conta, o resultado, o IP, a região e o dispositivo de cada login na web; tentativas com falha guardam o nome de usuário digitado; permite filtrar por resultado, tipo de conta e período, buscar e ver os nomes e IPs com mais falhas
 - feat: |Login| Os nomes de login do painel, da lixeira e do registro de acessos passam a ser definidos pelo novo segredo `SYSTEM_ACCOUNTS`, em vez de fixos; bloqueia um IP por 15 minutos após 10 senhas incorretas, inclusive nas APIs de administração; retorna o mesmo erro para endereços inexistentes e senhas incorretas
 - feat: |Página de login| Adiciona a `ui/` um envelope 3D decorativo que mostra o endereço digitado, guarda a carta conforme a senha é digitada e é lacrado ao entrar
+- feat: |Grupos| Permite organizar os prefixos em grupos no painel de administração de `ui/` (`/admin/address_groups`). Por padrão, os grupos não encaminham e-mails, inclusive os de prefixos adicionados depois; os e-mails continuam sendo recebidos e armazenados
 
 ### Correções de erros
 

@@ -23,6 +23,7 @@
 - feat: |Login Records| Record web logins with account, result, IP, region, and device for 90 days; failed attempts keep the user name that was typed; filter by result, account type and time, search, and see the most-tried user names and IPs
 - feat: |Sign-in| Set the sign-in names of the admin console, recycle bin, and login records with the new `SYSTEM_ACCOUNTS` secret instead of fixed names; lock an IP for 15 minutes after 10 wrong passwords, including admin APIs; return the same error for unknown addresses and wrong passwords
 - feat: |Login Page| Add a decorative 3D envelope to `ui/` that shows the address being typed, takes in the letter with the password, and is sealed on sign-in
+- feat: |Groups| Organize prefixes into groups in the `ui/` admin console (`/admin/address_groups`). Groups do not forward mail by default, including for prefixes added later; their mail is still received and stored
 
 ### Bug Fixes
 

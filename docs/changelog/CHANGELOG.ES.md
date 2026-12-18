@@ -23,6 +23,7 @@
 - feat: |Registro de accesos| Registra durante 90 días la cuenta, el resultado, la IP, la región y el dispositivo de cada acceso web; los intentos fallidos conservan el nombre de usuario escrito; permite filtrar por resultado, tipo de cuenta y fecha, buscar y ver los nombres e IP con más fallos
 - feat: |Acceso| Los nombres de acceso de la consola, la papelera y el registro se definen con el nuevo secreto `SYSTEM_ACCOUNTS` en lugar de ser fijos; bloquea una IP durante 15 minutos tras 10 contraseñas incorrectas, también en las API de administración; devuelve el mismo error para direcciones inexistentes y contraseñas incorrectas
 - feat: |Página de acceso| Añade a `ui/` un sobre 3D decorativo que muestra la dirección escrita, guarda la carta al teclear la contraseña y se sella al iniciar sesión
+- feat: |Grupos| Permite organizar los prefijos en grupos en la consola de administración de `ui/` (`/admin/address_groups`). Por defecto, los grupos no reenvían el correo, tampoco el de los prefijos añadidos después; el correo se sigue recibiendo y guardando
 
 ### Correcciones de errores
 

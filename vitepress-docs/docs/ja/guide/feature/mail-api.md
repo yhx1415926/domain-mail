@@ -119,6 +119,17 @@ print(response.json())
 | `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | 元のメールボックスに復元 |
 | `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | 指定したメールを完全に削除、またはゴミ箱を空にする |
 
+## アドレスグループ API {#address-groups-api}
+
+受信アドレスをグループ分けし、グループ単位で転送を停止します。`forward` が `false` のグループでは、メールは引き続き受信・保存されますが、`FORWARD_ADDRESS_LIST` や転送ルールの宛先には転送されません。グループ外のアドレスは通常どおり転送されます。各アドレスが所属できるグループは 1 つだけです。
+
+| エンドポイント | 認証 | リクエスト本文 | 用途 |
+|---|---|---|---|
+| `GET /admin/address_groups` | `x-admin-auth` | — | すべてのグループ `groups` と転送先 `targets` を取得 |
+| `POST /admin/address_groups` | `x-admin-auth` | `{"name":"shopping","addresses":["abc@example.com"],"forward":false}` | グループを作成。変更時は `previous_name`（現在の名前）を追加し、メンバーは置き換えられる |
+| `POST /admin/address_groups/move` | `x-admin-auth` | `{"address":"abc@example.com","group":"shopping"}` | アドレスを 1 件移動。`group` が `null` の場合はグループから外す |
+| `POST /admin/address_groups/delete` | `x-admin-auth` | `{"name":"shopping"}` | グループを削除。アドレスとメールは残る |
+
 ## ログイン記録 API {#login-records-api}
 
 ログイン記録を新しい順に返します（90 日間保持）。次のページは `before` に前ページ最後の `id` を指定します。次の絞り込みは任意で、組み合わせられます。

@@ -12,6 +12,7 @@ import { api as apiSendMail } from './mails_api/send_mail_api'
 import { api as telegramApi } from './telegram_api'
 import { api as redeemApi } from './redeem_api'
 import { api as recycleBinApi } from './recycle_bin_api' // 回收站（本平台新增）
+import { api as addressGroupsApi } from './address_groups' // 前缀分组、按分组停止转发（本平台新增）
 import { api as signInApi, getSystemAccounts, rejectSystemNames, resolveAliases, signInGuard } from './sign_in' // 统一登录（本平台新增）
 
 import i18n from './i18n';
@@ -307,6 +308,7 @@ app.route('/', apiSendMail)
 app.route('/', telegramApi)
 app.route('/', redeemApi)
 app.route('/', recycleBinApi)
+app.route('/', addressGroupsApi)
 app.route('/', signInApi)
 
 const health_check = async (c: Context<HonoCustomType>) => {

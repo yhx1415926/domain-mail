@@ -57,6 +57,14 @@ export interface Address {
   mail_count: number;
 }
 
+export interface AddressGroup {
+  name: string;
+  /** False: mail to the members is only stored, not forwarded. */
+  forward: boolean;
+  /** Lowercase. */
+  addresses: string[];
+}
+
 export interface Page<T> {
   results: T[];
   count: number;
@@ -191,6 +199,15 @@ export const api = {
   consoleDeleteAddress: (s: Session, id: number) => request(s, `/console/delete_address/${id}`, { method: 'DELETE' }),
   consoleResetPassword: async (s: Session, id: number, pw: string) =>
     request(s, `/console/address/${id}/reset_password`, json({ password: await sha256(pw) })),
+
+  /** `targets`: where incoming mail is forwarded to, unless its prefix is in a group that does not forward. */
+  addressGroups: (s: Session) => request<{ targets: string[]; groups: AddressGroup[] }>(s, '/console/address_groups'),
+  /** Creates a group, or replaces the one called `previous`. */
+  saveGroup: (s: Session, { name, forward, addresses }: AddressGroup, previous: string | null) =>
+    request(s, '/console/address_groups', json({ name, forward, addresses, previous_name: previous ?? undefined })),
+  moveToGroup: (s: Session, address: string, group: string | null) =>
+    request(s, '/console/address_groups/move', json({ address, group })),
+  deleteGroup: (s: Session, name: string) => request(s, '/console/address_groups/delete', json({ name })),
 
   // ---- recycle bin ----
   /** Moves mails to the recycle bin (mailbox users: only their own). */

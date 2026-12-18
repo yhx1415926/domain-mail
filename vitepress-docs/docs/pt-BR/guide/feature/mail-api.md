@@ -119,6 +119,17 @@ Os e-mails excluídos vão primeiro para a lixeira e podem ser restaurados. Envi
 | `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | Restaura na caixa de correio original |
 | `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | Exclui permanentemente os e-mails indicados ou esvazia a lixeira |
 
+## API de grupos de endereços {#address-groups-api}
+
+Agrupa endereços de destinatário e interrompe o encaminhamento por grupo. Em um grupo com `forward` igual a `false`, os e-mails continuam sendo recebidos e armazenados, mas não são mais encaminhados para `FORWARD_ADDRESS_LIST` nem por regras de encaminhamento. Endereços fora de grupos são encaminhados normalmente. Cada endereço pertence a no máximo um grupo.
+
+| Endpoint | Autenticação | Corpo | Função |
+|---|---|---|---|
+| `GET /admin/address_groups` | `x-admin-auth` | — | Lista todos os grupos (`groups`) e os destinos de encaminhamento (`targets`) |
+| `POST /admin/address_groups` | `x-admin-auth` | `{"name":"shopping","addresses":["abc@example.com"],"forward":false}` | Cria um grupo. Para editar, adicione `previous_name` (o nome atual); os membros são substituídos |
+| `POST /admin/address_groups/move` | `x-admin-auth` | `{"address":"abc@example.com","group":"shopping"}` | Move um endereço; `null` em `group` o remove do grupo |
+| `POST /admin/address_groups/delete` | `x-admin-auth` | `{"name":"shopping"}` | Exclui um grupo; os endereços e e-mails são mantidos |
+
 ## API do registro de acessos {#login-records-api}
 
 Retorna os acessos, do mais recente ao mais antigo, mantidos por 90 dias. Para paginar, defina `before` como o último `id` da página anterior. Estes filtros são opcionais e podem ser combinados:

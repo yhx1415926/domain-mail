@@ -119,6 +119,17 @@ Gelöschte E-Mails landen zuerst im Papierkorb und können wiederhergestellt wer
 | `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | Stellt im ursprünglichen Postfach wieder her |
 | `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | Löscht die angegebenen E-Mails endgültig oder leert den Papierkorb |
 
+## API für Adressgruppen {#address-groups-api}
+
+Gruppiert Empfängeradressen und stoppt die Weiterleitung pro Gruppe. In einer Gruppe mit `forward` gleich `false` werden E-Mails weiterhin empfangen und gespeichert, aber nicht mehr an `FORWARD_ADDRESS_LIST` oder durch Weiterleitungsregeln weitergeleitet. Adressen ohne Gruppe werden wie gewohnt weitergeleitet. Jede Adresse gehört höchstens einer Gruppe an.
+
+| Endpunkt | Authentifizierung | Anfragetext | Zweck |
+|---|---|---|---|
+| `GET /admin/address_groups` | `x-admin-auth` | — | Listet alle Gruppen (`groups`) und die Weiterleitungsziele (`targets`) auf |
+| `POST /admin/address_groups` | `x-admin-auth` | `{"name":"shopping","addresses":["abc@example.com"],"forward":false}` | Erstellt eine Gruppe. Zum Bearbeiten `previous_name` (den aktuellen Namen) ergänzen; die Mitglieder werden ersetzt |
+| `POST /admin/address_groups/move` | `x-admin-auth` | `{"address":"abc@example.com","group":"shopping"}` | Verschiebt eine Adresse; `null` als `group` entfernt sie aus ihrer Gruppe |
+| `POST /admin/address_groups/delete` | `x-admin-auth` | `{"name":"shopping"}` | Löscht eine Gruppe; Adressen und E-Mails bleiben erhalten |
+
 ## Anmeldeprotokoll-API {#login-records-api}
 
 Gibt Anmeldungen zurück, neueste zuerst, 90 Tage lang aufbewahrt. Zum Blättern `before` auf die letzte `id` der vorherigen Seite setzen. Diese Filter sind optional und kombinierbar:

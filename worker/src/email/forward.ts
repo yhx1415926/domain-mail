@@ -3,6 +3,7 @@ import { Context } from "hono";
 import { getDomains, getEnvStringList, getJsonObjectValue, getJsonSetting, getMailDomain, includesDomain, isDomainOrSubdomain, normalizeAddressDomain, normalizeDomain } from "../utils";
 import { EmailRuleSettings } from "../models";
 import { CONSTANTS } from "../constants";
+import { isForwardingStopped } from "../address_groups";
 
 type ReceiveMail = (message: ForwardableEmailMessage, onStored: () => void) => Promise<void>;
 
@@ -194,6 +195,9 @@ async function forwardEmail(
     rawEmail: string,
     receiveMail: ReceiveMail
 ): Promise<{ deleteOriginal: boolean, forwarded: boolean }> {
+    // 收件地址在「不转发」的分组里
+    if (await isForwardingStopped(env, message.to)) return { deleteOriginal: false, forwarded: false };
+
     // 全局转发
     const globalResult = await forwardToGlobalAddresses(message, env);
 

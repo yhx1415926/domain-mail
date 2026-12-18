@@ -119,6 +119,17 @@ print(response.json())
 | `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | 恢复到原邮箱 |
 | `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | 彻底删除指定邮件，或清空回收站 |
 
+## 前缀分组 API
+
+把收件地址分组，并按分组停止转发。`forward` 为 `false` 的分组，成员的邮件照常收信入库，但不再转发到 `FORWARD_ADDRESS_LIST` 和转发规则里的地址；不在分组里的地址照常转发。每个地址最多属于一个分组。
+
+| 接口 | 鉴权 | 请求体 | 作用 |
+|---|---|---|---|
+| `GET /admin/address_groups` | `x-admin-auth` | — | 所有分组 `groups`，以及转发目标 `targets` |
+| `POST /admin/address_groups` | `x-admin-auth` | `{"name":"shopping","addresses":["abc@example.com"],"forward":false}` | 新建分组。修改时加上 `previous_name`（原名称），成员会整体替换 |
+| `POST /admin/address_groups/move` | `x-admin-auth` | `{"address":"abc@example.com","group":"shopping"}` | 移动一个地址；`group` 为 `null` 时移出分组 |
+| `POST /admin/address_groups/delete` | `x-admin-auth` | `{"name":"shopping"}` | 解散分组，不影响地址和邮件 |
+
 ## 登录记录 API
 
 按时间倒序返回登录记录，保留 90 天。翻页时把 `before` 设为上一页最后一条的 `id`。以下筛选参数都可选，可以组合：

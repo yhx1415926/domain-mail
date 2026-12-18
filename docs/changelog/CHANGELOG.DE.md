@@ -23,6 +23,7 @@
 - feat: |Anmeldeprotokoll| Protokolliert Web-Anmeldungen 90 Tage lang mit Konto, Ergebnis, IP, Region und Gerät; bei Fehlversuchen wird der eingegebene Benutzername gespeichert; mit Filtern nach Ergebnis, Kontotyp und Zeitraum, Suche sowie den Benutzernamen und IPs mit den meisten Fehlversuchen
 - feat: |Anmeldung| Die Anmeldenamen für Verwaltung, Papierkorb und Anmeldeprotokoll werden über das neue Secret `SYSTEM_ACCOUNTS` festgelegt statt fest vorgegeben; sperrt eine IP nach 10 falschen Passwörtern für 15 Minuten, auch für Admin-APIs; liefert für unbekannte Adressen und falsche Passwörter denselben Fehler
 - feat: |Anmeldeseite| Ergänzt `ui/` um einen dekorativen 3D-Umschlag, der die eingegebene Adresse zeigt, den Brief beim Tippen des Passworts aufnimmt und beim Anmelden versiegelt wird
+- feat: |Gruppen| Präfixe lassen sich in der Verwaltung von `ui/` in Gruppen ordnen (`/admin/address_groups`). Gruppen leiten E-Mails standardmäßig nicht weiter, auch nicht für später hinzugefügte Präfixe; E-Mails werden weiterhin empfangen und gespeichert
 
 ### Fehlerbehebungen
 

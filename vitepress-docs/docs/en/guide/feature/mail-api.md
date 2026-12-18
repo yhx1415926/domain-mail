@@ -119,6 +119,17 @@ Deleted mail goes to the trash first and can be restored. Send at most 500 IDs p
 | `POST /admin/bin/restore` | `x-admin-auth` | `{"ids":[1,2]}` | Restore to the original mailbox |
 | `POST /admin/bin/purge` | `x-admin-auth` | `{"ids":[1,2]}` / `{"all":true}` | Permanently delete the given mail, or empty the trash |
 
+## Address Groups API
+
+Groups recipient addresses and stops forwarding per group. In a group with `forward` set to `false`, mail is still received and stored, but no longer forwarded to `FORWARD_ADDRESS_LIST` or by forwarding rules. Addresses outside groups are forwarded as usual. Each address belongs to at most one group.
+
+| Endpoint | Auth | Body | Purpose |
+|---|---|---|---|
+| `GET /admin/address_groups` | `x-admin-auth` | — | List all `groups` and the forwarding `targets` |
+| `POST /admin/address_groups` | `x-admin-auth` | `{"name":"shopping","addresses":["abc@example.com"],"forward":false}` | Create a group. To edit one, add `previous_name` (its current name); the members are replaced |
+| `POST /admin/address_groups/move` | `x-admin-auth` | `{"address":"abc@example.com","group":"shopping"}` | Move one address; `null` as `group` removes it from its group |
+| `POST /admin/address_groups/delete` | `x-admin-auth` | `{"name":"shopping"}` | Delete a group; addresses and mail are kept |
+
 ## Login Records API
 
 Returns login records, newest first, kept for 90 days. To page, set `before` to the last `id` of the previous page. These filters are optional and can be combined:

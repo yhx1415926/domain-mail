@@ -120,7 +120,7 @@
 | `ENABLE_CHECK_JUNK_MAIL`        | 文本/JSON | 否       | 是否启用垃圾邮件检查，配合下列两个列表使用                                 | `false`         | `true`                     |
 | `JUNK_MAIL_CHECK_LIST`          | JSON      | 否       | 存在性检查；已注册的失败/错误结果判定为垃圾邮件，`none` 和 SPF/DKIM `neutral` 按不存在处理 | `[]` | `["spf", "dkim", "dmarc"]` |
 | `JUNK_MAIL_FORCE_PASS_LIST`     | JSON      | 否       | 强制通过检查；每一项都必须明确返回 `pass`，否则判定为垃圾邮件              | `[]`            | `["spf", "dkim", "dmarc"]` |
-| `FORWARD_ADDRESS_LIST`          | JSON      | 否       | 全局转发地址列表，仅支持外部地址，通过 Cloudflare 转发，不走站内收件流程   | `[]`，不转发    | `["xxx@xxx.com"]`          |
+| `FORWARD_ADDRESS_LIST`          | JSON      | 否       | 全局转发地址列表，仅支持外部地址，通过 Cloudflare 转发，不走站内收件流程；可用[前缀分组 API](/zh/guide/feature/mail-api#前缀分组-api)按分组停止转发 | `[]`，不转发    | `["xxx@xxx.com"]`          |
 | `REMOVE_EXCEED_SIZE_ATTACHMENT` | 文本/JSON | 否       | 如果附件大小超过 2MB，则删除附件，邮件可能由于解析而丢失一些信息           | `false`         | `true`                     |
 | `REMOVE_ALL_ATTACHMENT`         | 文本/JSON | 否       | 移除所有附件，邮件可能由于解析而丢失一些信息                               | `false`         | `true`                     |
 | `ENABLE_MAIL_GZIP`              | 文本/JSON | 否       | 启用后新邮件将 Gzip 压缩存储到 `raw_blob` 字段，可节省 D1 数据库空间。已有明文 `raw` 数据自动兼容读取。**启用前请先执行数据库迁移（`Admin -> 快速设置 -> 数据库 -> 升级数据库 Schema` 或 `POST /admin/db_migration`），确保 `raw_blob` 列已创建。该功能会增加压缩/解压 CPU 开销，建议使用 Cloudflare Worker 付费 Plan 再开启。** | `false` | `true` |

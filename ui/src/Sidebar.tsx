@@ -1,6 +1,7 @@
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { api, ApiError, randomPassword, type Address, type Session } from './api';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { api, ApiError, randomPassword, type Address, type AddressGroup, type Session } from './api';
+import { GroupDialog, groupOf, MoveDialog, newGroup, type GroupDraft } from './Groups';
 import { hueFor } from './mail';
 import {
   Collapse, CopyButton, Dialog, Icon, Menu, NumberRoll, Spinner, spring, useToast,
@@ -9,6 +10,23 @@ import {
 export type Folder = { kind: 'all' } | { kind: 'unknown' } | { kind: 'address'; name: string };
 
 export const folderKey = (f: Folder) => (f.kind === 'address' ? `a:${f.name}` : f.kind);
+
+const COLLAPSED_KEY = 'dm.collapsedGroups';
+const loadCollapsed = (): Set<string> => {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]'));
+  } catch {
+    return new Set();
+  }
+};
+
+const rowMotion = {
+  layout: true,
+  initial: { opacity: 0, height: 0, filter: 'blur(4px)' },
+  animate: { opacity: 1, height: 'auto', filter: 'blur(0px)' },
+  exit: { opacity: 0, height: 0, filter: 'blur(4px)' },
+  transition: { ...spring, opacity: { duration: 0.2 } },
+} as const;
 
 export function Sidebar({
   session, domains, folder, onFolder, addresses, counts, onAddressesChanged,
@@ -22,13 +40,72 @@ export function Sidebar({
   onAddressesChanged: () => void;
 }) {
   const [creating, setCreating] = useState(false);
+  const [createIn, setCreateIn] = useState('');
   const [cred, setCred] = useState<{ address: string; password: string; title: string } | null>(null);
-  const [menuFor, setMenuFor] = useState<number | null>(null);
+  /** An address id, or the name of a group. */
+  const [menuFor, setMenuFor] = useState<number | string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Address | null>(null);
   const [resetting, setResetting] = useState<Address | null>(null);
   const [prefixFilter, setPrefixFilter] = useState('');
+  /** Null until loaded; everything about groups stays hidden until then. */
+  const [groupInfo, setGroupInfo] = useState<{ targets: string[]; groups: AddressGroup[] } | null>(null);
+  const [collapsed, setCollapsed] = useState(loadCollapsed);
+  const [groupDraft, setGroupDraft] = useState<GroupDraft | null>(null);
+  const [moving, setMoving] = useState<Address | null>(null);
   const toast = useToast();
+  const { show: showToast } = toast; // stable, unlike the toast object itself
   const current = folderKey(folder);
+  const groups = groupInfo?.groups ?? [];
+  const targets = groupInfo?.targets ?? [];
+
+  const loadGroups = useCallback(async () => setGroupInfo(await api.addressGroups(session)), [session]);
+  useEffect(() => {
+    loadGroups().catch((e) => showToast({ message: `分组加载失败：${(e as Error).message}`, icon: <Icon.Alert size={16} /> }));
+  }, [loadGroups, showToast]);
+
+  /** Runs a change and reports the result; returns whether it succeeded. */
+  const apply = async (change: () => Promise<unknown>, message: string, undo?: () => void) => {
+    setMenuFor(null);
+    try {
+      await change();
+      toast.show({ message, icon: <Icon.Check size={16} />, undo, duration: undo ? 6000 : undefined });
+      return true;
+    } catch (e) {
+      toast.show({ message: `设置失败：${(e as Error).message}`, icon: <Icon.Alert size={16} /> });
+      return false;
+    }
+  };
+
+  const saveGroup = async (draft: GroupDraft, message: string) => apply(async () => {
+    await api.saveGroup(session, draft, draft.previous);
+    await loadGroups();
+  }, message);
+
+  const moveToGroup = (address: string, group: AddressGroup | null) => apply(async () => {
+    await api.moveToGroup(session, address, group?.name ?? null);
+    await loadGroups();
+  }, !group ? `已移出分组${targets.length ? '，新邮件会转发' : ''}`
+    : `已移到「${group.name}」${targets.length ? (group.forward ? '，新邮件会转发' : '，新邮件不转发') : ''}`);
+
+  const dissolveGroup = (group: AddressGroup) => apply(async () => {
+    await api.deleteGroup(session, group.name);
+    await loadGroups();
+  }, `已解散「${group.name}」${targets.length && !group.forward ? '，这些前缀会恢复转发' : ''}`,
+  () => saveGroup({ ...group, previous: null }, `已恢复分组「${group.name}」`));
+
+  const startCreating = (group: string) => {
+    setMenuFor(null);
+    setCred(null);
+    setCreateIn(group);
+    setCreating(true);
+  };
+
+  const toggleCollapsed = (name: string) => setCollapsed((cur) => {
+    const next = new Set(cur);
+    if (!next.delete(name)) next.add(name);
+    try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next])); } catch { /* storage unavailable */ }
+    return next;
+  });
 
   const resetPassword = async (a: Address) => {
     setMenuFor(null);
@@ -43,6 +120,104 @@ export function Sidebar({
       setResetting(null);
     }
   };
+
+  const renderAddress = (a: Address) => {
+    const prefix = a.name.split('@')[0];
+    const hue = hueFor(prefix);
+    const group = groupOf(groups, a.name);
+    return (
+      <motion.div
+        key={a.id}
+        {...rowMotion}
+        className="prefix-row"
+        style={{ position: 'relative', paddingLeft: group ? 14 : 0, zIndex: menuFor === a.id ? 20 : undefined }}
+      >
+        <NavItem
+          active={current === `a:${a.name}`}
+          onClick={() => onFolder({ kind: 'address', name: a.name })}
+          icon={
+            <span className="prefix-dot" style={{ background: `hsl(${hue} 60% 92%)`, color: `hsl(${hue} 45% 34%)` }}>
+              {prefix.slice(0, 1).toUpperCase()}
+            </span>
+          }
+          label={prefix}
+          title={a.name}
+          count={a.mail_count}
+        />
+        <button
+          className="btn-icon row-more"
+          data-open={menuFor === a.id || resetting?.id === a.id}
+          onClick={() => setMenuFor(menuFor === a.id ? null : a.id)}
+          aria-label={`${prefix} 的更多操作`}
+          aria-haspopup="menu"
+        >
+          {resetting?.id === a.id ? <Spinner /> : <Icon.More size={15} />}
+        </button>
+        <Menu open={menuFor === a.id} onClose={() => setMenuFor(null)} top={36}>
+          <div style={{ padding: '6px 10px 8px', fontSize: 12, color: 'var(--text-3)' }}>{a.name}</div>
+          {groupInfo && (
+            <button className="menu-item" onClick={() => {
+              setMenuFor(null);
+              if (groups.length) setMoving(a);
+              else setGroupDraft(newGroup([a.name.toLowerCase()]));
+            }}>
+              <Icon.Folder size={15} />移到分组
+            </button>
+          )}
+          <button className="menu-item" onClick={() => resetPassword(a)}>
+            <Icon.Key size={15} />重置密码
+          </button>
+          <div className="menu-sep" />
+          <button className="menu-item danger" onClick={() => { setMenuFor(null); setConfirmDelete(a); }}>
+            <Icon.Bin size={15} />删除前缀
+          </button>
+        </Menu>
+      </motion.div>
+    );
+  };
+
+  const renderGroup = (group: AddressGroup, members: Address[], open: boolean) => {
+    const { name } = group;
+    return (
+      <motion.div key={`g:${name}`} {...rowMotion} className="prefix-row group-row"
+        style={{ position: 'relative', zIndex: menuFor === name ? 20 : undefined }}>
+        <button className="nav-item" aria-expanded={open} onClick={() => toggleCollapsed(name)}
+          title={group.forward ? name : `${name}（不转发）`}>
+          <span className="nav-hover" />
+          <motion.span className="nav-icon" style={{ width: 22 }} initial={false} animate={{ rotate: open ? 90 : 0 }} transition={spring}>
+            <Icon.Chevron size={14} />
+          </motion.span>
+          <span className="grow">{name}</span>
+          {!group.forward && <span className="nav-mark"><Icon.ForwardOff size={13} role="img" aria-label="不转发" /></span>}
+          <NumberRoll value={members.reduce((sum, a) => sum + a.mail_count, 0)} className="nav-count" />
+        </button>
+        <button className="btn-icon row-more" data-open={menuFor === name} aria-haspopup="menu"
+          onClick={() => setMenuFor(menuFor === name ? null : name)} aria-label={`分组 ${name} 的更多操作`}>
+          <Icon.More size={15} />
+        </button>
+        <Menu open={menuFor === name} onClose={() => setMenuFor(null)} top={36}>
+          <div style={{ padding: '6px 10px 8px', fontSize: 12, color: 'var(--text-3)' }}>{name} · {group.addresses.length} 个前缀</div>
+          <button className="menu-item" onClick={() => startCreating(name)}>
+            <Icon.Plus size={15} />在分组里新建前缀
+          </button>
+          <button className="menu-item" onClick={() => { setMenuFor(null); setGroupDraft({ ...group, previous: name }); }}>
+            <Icon.Edit size={15} />编辑分组
+          </button>
+          <button className="menu-item" onClick={() => saveGroup({ ...group, forward: !group.forward, previous: name },
+            group.forward ? `「${name}」的新邮件不再转发` : `「${name}」的新邮件会转发`)}>
+            {group.forward ? <><Icon.ForwardOff size={15} />停止转发</> : <><Icon.Forward size={15} />恢复转发</>}
+          </button>
+          <div className="menu-sep" />
+          <button className="menu-item" onClick={() => dissolveGroup(group)}>
+            <Icon.Close size={15} />解散分组
+          </button>
+        </Menu>
+      </motion.div>
+    );
+  };
+
+  const filterText = prefixFilter.trim().toLowerCase();
+  const shown = addresses?.filter((a) => a.name.includes(filterText)) ?? [];
 
   return (
     <div className="pane" style={{ height: '100%' }}>
@@ -61,26 +236,40 @@ export function Sidebar({
 
           <div className="side-label" style={{ padding: '14px 12px 4px 20px' }}>
             <span>前缀{addresses ? ` · ${addresses.length}` : ''}</span>
-            <motion.button
-              className="btn-icon"
-              style={{ width: 26, height: 26, display: 'grid', placeItems: 'center' }}
-              onClick={() => { setCreating((c) => !c); setCred(null); }}
-              animate={{ rotate: creating ? 45 : 0 }}
-              transition={spring}
-              aria-label="新建前缀"
-              title="新建前缀"
-            >
-              <Icon.Plus size={15} />
-            </motion.button>
+            <span style={{ display: 'flex', gap: 2 }}>
+              {groupInfo && (
+                <button className="btn-icon" style={{ width: 26, height: 26, display: 'grid', placeItems: 'center' }}
+                  onClick={() => setGroupDraft(newGroup())} aria-label="新建分组" title="新建分组">
+                  <Icon.FolderPlus size={15} />
+                </button>
+              )}
+              <motion.button
+                className="btn-icon"
+                style={{ width: 26, height: 26, display: 'grid', placeItems: 'center' }}
+                onClick={() => (creating ? setCreating(false) : startCreating(''))}
+                animate={{ rotate: creating ? 45 : 0 }}
+                transition={spring}
+                aria-label="新建前缀"
+                title="新建前缀"
+              >
+                <Icon.Plus size={15} />
+              </motion.button>
+            </span>
           </div>
 
           <Collapse open={creating && !cred}>
             <CreateForm
               session={session}
               domains={domains}
+              groups={groups}
+              group={createIn}
+              onGroup={setCreateIn}
               onCancel={() => setCreating(false)}
-              onCreated={(address, password) => {
+              onCreated={async (address, password) => {
+                // Show the password first: it cannot be shown again if a later step fails.
                 setCred({ address, password, title: '前缀已创建' });
+                const group = groups.find((g) => g.name === createIn);
+                if (group) await moveToGroup(address, group);
                 onAddressesChanged();
               }}
             />
@@ -121,59 +310,26 @@ export function Sidebar({
               </motion.button>
             )}
             <AnimatePresence initial={false}>
-              {addresses?.filter((a) => !prefixFilter.trim() || a.name.includes(prefixFilter.trim().toLowerCase())).map((a) => {
-                const prefix = a.name.split('@')[0];
-                const hue = hueFor(prefix);
-                return (
-                  <motion.div
-                    key={a.id}
-                    layout
-                    initial={{ opacity: 0, height: 0, filter: 'blur(4px)' }}
-                    animate={{ opacity: 1, height: 'auto', filter: 'blur(0px)' }}
-                    exit={{ opacity: 0, height: 0, filter: 'blur(4px)' }}
-                    transition={{ ...spring, opacity: { duration: 0.2 } }}
-                    className="prefix-row"
-                    style={{ position: 'relative', zIndex: menuFor === a.id ? 20 : undefined }}
-                  >
-                    <NavItem
-                      active={current === `a:${a.name}`}
-                      onClick={() => onFolder({ kind: 'address', name: a.name })}
-                      icon={
-                        <span className="prefix-dot" style={{ background: `hsl(${hue} 60% 92%)`, color: `hsl(${hue} 45% 34%)` }}>
-                          {prefix.slice(0, 1).toUpperCase()}
-                        </span>
-                      }
-                      label={prefix}
-                      title={a.name}
-                      count={a.mail_count}
-                    />
-                    <button
-                      className="btn-icon row-more"
-                      data-open={menuFor === a.id || resetting?.id === a.id}
-                      onClick={() => setMenuFor(menuFor === a.id ? null : a.id)}
-                      aria-label={`${prefix} 的更多操作`}
-                      aria-haspopup="menu"
-                    >
-                      {resetting?.id === a.id ? <Spinner /> : <Icon.More size={15} />}
-                    </button>
-                    <Menu open={menuFor === a.id} onClose={() => setMenuFor(null)} top={36}>
-                      <div style={{ padding: '6px 10px 8px', fontSize: 12, color: 'var(--text-3)' }}>{a.name}</div>
-                      <button className="menu-item" onClick={() => resetPassword(a)}>
-                        <Icon.Key size={15} />重置密码
-                      </button>
-                      <div className="menu-sep" />
-                      <button className="menu-item danger" onClick={() => { setMenuFor(null); setConfirmDelete(a); }}>
-                        <Icon.Bin size={15} />删除前缀
-                      </button>
-                    </Menu>
-                  </motion.div>
-                );
+              {groups.flatMap((group) => {
+                const members = shown.filter((a) => groupOf(groups, a.name) === group);
+                if (filterText && !members.length) return [];
+                const open = !!filterText || !collapsed.has(group.name);
+                return [renderGroup(group, members, open), ...(open ? members.map(renderAddress) : [])];
               })}
+              {shown.filter((a) => !groupOf(groups, a.name)).map(renderAddress)}
             </AnimatePresence>
           </div>
         </LayoutGroup>
       </div>
 
+      <GroupDialog draft={groupDraft} addresses={addresses ?? []} groups={groups} targets={targets}
+        onClose={() => setGroupDraft(null)}
+        onSave={async (draft) => {
+          if (await saveGroup(draft, draft.previous === null ? `已新建分组「${draft.name}」` : `分组「${draft.name}」已保存`)) setGroupDraft(null);
+        }} />
+      <MoveDialog address={moving} groups={groups} onClose={() => setMoving(null)}
+        onMove={(a, group) => { setMoving(null); moveToGroup(a.name, group); }}
+        onCreate={(a) => { setMoving(null); setGroupDraft(newGroup([a.name.toLowerCase()])); }} />
       <DeleteAddressDialog
         address={confirmDelete}
         onClose={() => setConfirmDelete(null)}
@@ -214,9 +370,13 @@ function NavItem({ active, onClick, icon, label, count, title }: {
   );
 }
 
-function CreateForm({ session, domains, onCancel, onCreated }: {
+function CreateForm({ session, domains, groups, group, onGroup, onCancel, onCreated }: {
   session: Session;
   domains: string[];
+  groups: AddressGroup[];
+  /** Name of the group to create the prefix in, or empty. */
+  group: string;
+  onGroup: (name: string) => void;
   onCancel: () => void;
   onCreated: (address: string, password: string) => void;
 }) {
@@ -270,6 +430,12 @@ function CreateForm({ session, domains, onCancel, onCreated }: {
         <div style={{ fontSize: 12.5, color: 'var(--text-3)', padding: '0 2px' }}>
           {name.trim() ? <><span style={{ color: 'var(--text)' }}>{name.trim().toLowerCase()}</span>@{domain}</> : `@${domain}`}
         </div>
+      )}
+      {groups.length > 0 && (
+        <select className="input input-sm" aria-label="分组" value={group} onChange={(e) => onGroup(e.target.value)} style={{ background: 'var(--card)' }}>
+          <option value="">不分组</option>
+          {groups.map((g) => <option key={g.name} value={g.name}>{g.name}{g.forward ? '' : '（不转发）'}</option>)}
+        </select>
       )}
       <AnimatePresence>
         {err && (

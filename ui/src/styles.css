@@ -255,6 +255,7 @@ button:disabled { cursor: default; }
 .nav-item > *:not(.nav-hover):not(.nav-active) { position: relative; z-index: 1; }
 .nav-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-count { font-size: 12px; color: var(--text-3); }
+.nav-mark { display: grid; place-items: center; margin-right: 6px; color: var(--text-3); }
 .nav-icon { width: 18px; display: grid; place-items: center; color: var(--text-3); }
 .nav-item[aria-current="true"] .nav-icon { color: var(--text); }
 .prefix-row .row-more {
@@ -265,6 +266,13 @@ button:disabled { cursor: default; }
 .prefix-row .nav-count { transition: opacity .15s; }
 .prefix-row:hover .nav-count, .prefix-row:has(.row-more[data-open="true"]) .nav-count { opacity: 0; }
 @media (hover: none) { .prefix-row .row-more { opacity: 1; } .prefix-row .nav-count { opacity: 0; } }
+.group-row .nav-item { color: var(--text); }
+.group-picker { max-height: min(320px, 45vh); overflow-y: auto; margin: 0 -8px; }
+.menu-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-item:disabled { color: var(--text-3); cursor: default; }
+.menu-item.group-switch { height: auto; padding: 9px 12px; margin-top: 10px; background: var(--surface); align-items: flex-start; }
+.group-note { display: block; font-size: 12px; color: var(--text-3); margin-top: 1px; overflow-wrap: anywhere; }
+.group-hint { font-size: 12px; color: var(--text-3); flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prefix-dot { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-size: 11px; font-weight: 600; }
 
 /* list */
